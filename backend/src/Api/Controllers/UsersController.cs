@@ -21,8 +21,12 @@ public sealed class UsersController(ISender sender) : ControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     public async Task<ActionResult<UserResponse>> Create(CreateUserRequest request, CancellationToken cancellationToken)
     {
-        var user = await sender.Send(new CreateUserCommand(request.FullName, request.Email, request.Cpf, request.Status),
-            cancellationToken);
+        var command = new CreateUserCommand(
+            request.FullName,
+            request.Email,
+            request.Cpf,
+            request.Status);
+        var user = await sender.Send(command, cancellationToken);
         return Created($"/api/users/{user.Id}", UserResponse.From(user));
     }
 
@@ -32,8 +36,12 @@ public sealed class UsersController(ISender sender) : ControllerBase
     public async Task<ActionResult<ListUsersResponse>> List(
         [FromQuery] ListUsersRequest request, CancellationToken cancellationToken)
     {
-        var result = await sender.Send(new ListUsersQuery(
-            request.Page, request.PageSize, request.SortBy, request.SortDirection), cancellationToken);
+        var query = new ListUsersQuery(
+            request.Page,
+            request.PageSize,
+            request.SortBy,
+            request.SortDirection);
+        var result = await sender.Send(query, cancellationToken);
         return Ok(ListUsersResponse.From(result));
     }
 
@@ -43,7 +51,8 @@ public sealed class UsersController(ISender sender) : ControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<UserResponse>> GetById(long id, CancellationToken cancellationToken)
     {
-        var user = await sender.Send(new GetUserQuery(id), cancellationToken);
+        var query = new GetUserQuery(id);
+        var user = await sender.Send(query, cancellationToken);
         return Ok(UserResponse.From(user));
     }
 
@@ -55,8 +64,13 @@ public sealed class UsersController(ISender sender) : ControllerBase
     public async Task<ActionResult<UserResponse>> Update(
         long id, UpdateUserRequest request, CancellationToken cancellationToken)
     {
-        var user = await sender.Send(new UpdateUserCommand(id, request.FullName, request.Email, request.Cpf, request.Status),
-            cancellationToken);
+        var command = new UpdateUserCommand(
+            id,
+            request.FullName,
+            request.Email,
+            request.Cpf,
+            request.Status);
+        var user = await sender.Send(command, cancellationToken);
         return Ok(UserResponse.From(user));
     }
 
@@ -66,7 +80,8 @@ public sealed class UsersController(ISender sender) : ControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Delete(long id, CancellationToken cancellationToken)
     {
-        await sender.Send(new DeleteUserCommand(id), cancellationToken);
+        var command = new DeleteUserCommand(id);
+        await sender.Send(command, cancellationToken);
         return NoContent();
     }
 }
