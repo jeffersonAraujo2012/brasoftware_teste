@@ -16,6 +16,21 @@ Ainda não há comandos configurados para compilar, executar, testar ou rodar o 
 
 Use inglês nos identificadores, comentários de código, configurações técnicas, contratos da API, nomes de tabelas e nomes de testes. Siga as convenções de nomenclatura e formatação da linguagem ou do framework adotado. Documente o comando de formatação junto aos de compilação e teste. Ao configurar os testes, registre o padrão de nomes dos arquivos e a meta de cobertura, se houver. Dê aos testes nomes que descrevam o comportamento verificado.
 
+### Testes de unidade
+
+Os testes de unidade acompanham a leitura do método testado, de cima para baixo. O exemplo de referência está em `backend/tests/Application.Tests/Entities/UserCreateTests.cs` e `UserUpdateTests.cs`.
+
+- **Um arquivo por método.** Cada método público relevante tem a própria classe de teste, com o nome `<Tipo><Método>Tests`, como `UserCreateTests` e `UserUpdateTests`. Não reúna métodos diferentes no mesmo arquivo.
+- **Ordem de execução.** Os testes seguem a ordem das linhas do método: primeiro a primeira instrução, depois a segunda, depois o bloco seguinte, até o retorno ou as atribuições finais. Antes de cada grupo, coloque um comentário que repita a linha ou o bloco testado, como `// ArgumentNullException.ThrowIfNull(email);` ou `// if (!Enum.IsDefined(status)) throw`.
+- **Um comportamento por teste.** Cada teste verifica uma única situação, para que o nome do teste que falhou indique a linha quebrada. Use `[Theory]` só para variações do mesmo comportamento, como cada valor de um enum.
+- **Rejeições identificam a validação.** Em `ArgumentNullException`, confira `ParamName`. Em exceções de domínio, confira a mensagem. Assim o teste falha se outra validação barrar a entrada por engano.
+- **Limites dos dois lados.** Para cada limite, teste o valor rejeitado e o valor aceito, como `MaxFullNameLength + 1` e `MaxFullNameLength`, usando a constante em vez de números fixos.
+- **Ordem entre etapas.** Quando uma etapa depende de outra, teste essa dependência, como `MeasuresFullNameLengthAfterTrimming`, que prova que o tamanho é medido depois do `Trim`.
+- **Estado preservado.** Em métodos que alteram um objeto, toda rejeição também confere que o objeto manteve os dados originais.
+- **Resultado final.** Termine com testes que confiram a atribuição de todos os campos e os campos que o método não deve alterar.
+- **Bugs não viram regra.** Não escreva teste que confirme um comportamento errado, como um `NullReferenceException` no lugar de uma validação. Corrija o código e então teste o comportamento correto.
+- **Eficácia.** Ao criar os testes, quebre de propósito cada etapa do método e confirme que pelo menos um teste falha. Depois, restaure o código.
+
 ## Commits e pull requests
 
 Os títulos dos commits seguem o padrão [Conventional Commits](https://www.conventionalcommits.org/pt-br/): `<tipo>(<escopo opcional>): <descrição>`. Escreva a descrição e o corpo em português brasileiro, no imperativo e com inicial minúscula, como em `docs: documentar a configuração local`. Escolha o tipo pelo efeito da mudança.
