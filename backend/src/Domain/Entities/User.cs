@@ -20,14 +20,33 @@ public sealed class User : Entity
 
     public static User Create(string fullName, Email email, Cpf cpf, DateTime createdAt, UserStatus status)
     {
+        ArgumentNullException.ThrowIfNull(email);
+        ArgumentNullException.ThrowIfNull(cpf);
+        var normalizedName = fullName.Trim();
+
+        if (normalizedName.Length is 0 or > MaxFullNameLength)
+        {
+            throw new DomainException($"Full name is required and must be at most {MaxFullNameLength} characters.");
+        }
+
+        if (!Enum.IsDefined(status))
+        {
+            throw new DomainException("Status is invalid.");
+        }
+
         if (createdAt.Kind != DateTimeKind.Utc)
         {
             throw new DomainException("Creation date must be in UTC.");
         }
 
-        var user = new User { CreatedAt = createdAt };
-        user.Update(fullName, email, cpf, status);
-        return user;
+        return new User
+        {
+            FullName = normalizedName,
+            Email = email,
+            Cpf = cpf,
+            CreatedAt = createdAt,
+            Status = status
+        };
     }
 
     public void Update(string fullName, Email email, Cpf cpf, UserStatus status)
