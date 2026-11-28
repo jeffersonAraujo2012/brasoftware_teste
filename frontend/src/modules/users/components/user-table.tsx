@@ -1,0 +1,76 @@
+import Link from "next/link";
+import type { ListUsersParams, User, UserSortField } from "../types/user";
+import { formatCpf } from "../utils/cpf";
+import { formatDateTime } from "../utils/format";
+import { listHref, toggledDirection } from "../utils/list-params";
+import { UserStatusBadge } from "./user-status-badge";
+
+const COLUMNS: { field: UserSortField; label: string }[] = [
+  { field: "fullName", label: "Nome" },
+  { field: "email", label: "E-mail" },
+  { field: "cpf", label: "CPF" },
+  { field: "createdAt", label: "Cadastro" },
+  { field: "status", label: "Status" },
+];
+
+type UserTableProps = {
+  users: User[];
+  params: ListUsersParams;
+};
+
+export function UserTable({ users, params }: UserTableProps) {
+  return (
+    <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+      <table className="min-w-full divide-y divide-slate-200 text-sm">
+        <thead className="bg-slate-50">
+          <tr>
+            {COLUMNS.map((column) => (
+              <th key={column.field} scope="col" className="px-4 py-3 text-left font-semibold text-slate-700">
+                <SortLink params={params} field={column.field} label={column.label} />
+              </th>
+            ))}
+            <th scope="col" className="px-4 py-3">
+              <span className="sr-only">Ações</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-100">
+          {users.map((user) => (
+            <tr key={user.id} className="hover:bg-slate-50">
+              <td className="px-4 py-3 font-medium text-slate-900">{user.fullName}</td>
+              <td className="px-4 py-3 text-slate-600">{user.email}</td>
+              <td className="px-4 py-3 whitespace-nowrap text-slate-600">{formatCpf(user.cpf)}</td>
+              <td className="px-4 py-3 whitespace-nowrap text-slate-600">{formatDateTime(user.createdAt)}</td>
+              <td className="px-4 py-3">
+                <UserStatusBadge status={user.status} />
+              </td>
+              <td className="px-4 py-3 text-right whitespace-nowrap">
+                <Link href={`/users/${user.id}`} className="font-medium text-indigo-600 hover:text-indigo-500">
+                  Ver
+                </Link>
+                <Link href={`/users/${user.id}/edit`} className="ml-4 font-medium text-indigo-600 hover:text-indigo-500">
+                  Editar
+                </Link>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function SortLink({ params, field, label }: { params: ListUsersParams; field: UserSortField; label: string }) {
+  const isActive = params.sortBy === field;
+  const arrow = isActive ? (params.sortDirection === "asc" ? "↑" : "↓") : "";
+  const href = listHref(params, { sortBy: field, sortDirection: toggledDirection(params, field), page: 1 });
+
+  return (
+    <Link href={href} className="inline-flex items-center gap-1 hover:text-indigo-600" aria-label={`Ordenar por ${label}`}>
+      {label}
+      <span aria-hidden="true" className="w-3">
+        {arrow}
+      </span>
+    </Link>
+  );
+}
