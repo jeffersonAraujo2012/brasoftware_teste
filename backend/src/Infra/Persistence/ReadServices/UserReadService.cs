@@ -9,16 +9,25 @@ namespace Infra.Persistence.ReadServices;
 
 internal sealed class UserReadService(UserManagementDbContext database) : IUserReadService
 {
-    public async Task<UserDto?> GetByIdAsync(long id, CancellationToken cancellationToken)
-    {
-        var user = await database.Users.AsNoTracking().SingleOrDefaultAsync(user => user.Id == id, cancellationToken);
-        return user is null ? null : UserDto.FromEntity(user);
-    }
+    // Projects each row straight into the DTO, so no User entity is built or tracked by EF Core.
+    private static readonly Expression<Func<User, UserDto>> ToDto = user => new UserDto(
+        user.Id,
+        user.FullName,
+        user.Email.Value,
+        user.Cpf.Value,
+        user.CreatedAt,
+        user.Status);
+
+    public Task<UserDto?> GetByIdAsync(long id, CancellationToken cancellationToken)
+        => database.Users
+            .Where(user => user.Id == id)
+            .Select(ToDto)
+            .SingleOrDefaultAsync(cancellationToken);
 
     public async Task<(IReadOnlyList<UserDto> Items, int TotalItems)> ListAsync(
         int page, int pageSize, UserSortField sortField, SortDirection sortDirection, CancellationToken cancellationToken)
     {
-        var users = database.Users.AsNoTracking();
+        var users = database.Users.AsQueryable();
         var totalItems = await users.CountAsync(cancellationToken);
         var offset = ((long)page - 1) * pageSize;
         if (offset >= totalItems)
@@ -39,8 +48,9 @@ internal sealed class UserReadService(UserManagementDbContext database) : IUserR
         var items = await ordered.ThenBy(user => user.Id)
             .Skip((int)offset)
             .Take(pageSize)
+            .Select(ToDto)
             .ToListAsync(cancellationToken);
-        return (items.Select(UserDto.FromEntity).ToArray(), totalItems);
+        return (items, totalItems);
     }
 
     private static IOrderedQueryable<User> SortOn<TKey>(
