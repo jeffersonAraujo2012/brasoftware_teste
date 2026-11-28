@@ -179,6 +179,29 @@ public sealed class CreateUserTests(PostgresFixture postgres)
         Assert.Equal(1, await database.Users.CountAsync(user => user.Cpf == storedCpf));
     }
 
+    [Fact]
+    public async Task ConcurrentCreatesWithSameEmailAcceptExactlyOne()
+    {
+        await using var factory = await ApiFactory.CreateAsync(postgres);
+        using var client = factory.CreateClient();
+        // Different casing reaches the database as the same normalized address, so the unique index must reject one.
+        const string email = "person@example.test";
+        var storedEmail = Email.Create(email);
+
+        var requests = await Task.WhenAll(
+            client.PostAsJsonAsync("/api/users", new { fullName = "First", email, cpf = "01234567890" }),
+            client.PostAsJsonAsync("/api/users", new { fullName = "Second", email = "PERSON@EXAMPLE.TEST", cpf = "52998224725" }));
+
+        using var first = requests[0];
+        using var second = requests[1];
+        Assert.Single(requests, response => response.StatusCode == HttpStatusCode.Created);
+        await AssertConflictAsync(Assert.Single(requests, response => response.StatusCode == HttpStatusCode.Conflict), "email");
+
+        await using var scope = factory.Services.CreateAsyncScope();
+        var database = scope.ServiceProvider.GetRequiredService<UserManagementDbContext>();
+        Assert.Equal(1, await database.Users.CountAsync(user => user.Email == storedEmail));
+    }
+
     private static HttpClient CreateTimedClient(ApiFactory factory) =>
         factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
             services.AddSingleton<TimeProvider>(new FixedTimeProvider(CreatedAt)))).CreateClient();
