@@ -1,5 +1,5 @@
 using Application.Exceptions;
-using Application.Interfaces;
+using Application.Users.Interfaces;
 using Domain.Entities;
 using Infra.Persistence.Configurations;
 using Microsoft.EntityFrameworkCore;

@@ -31,11 +31,11 @@ backend/
 │   │   ├── Application.csproj
 │   │   ├── Behaviors/                # LoggingBehavior and ValidationBehavior
 │   │   ├── Exceptions/               # UserNotFoundException and UserConflictException
-│   │   ├── Interfaces/               # IUserRepository and IUserReadService
 │   │   └── Users/
 │   │       ├── Commands/             # CreateUser, UpdateUser and DeleteUser
 │   │       ├── Queries/              # GetUser and ListUsers
-│   │       └── DTOs/                 # UserDto and UserPageDto
+│   │       ├── DTOs/                 # UserDto and UserPageDto
+│   │       └── Interfaces/           # IUserRepository and IUserReadService
 │   ├── Api/
 │   │   ├── Api.csproj
 │   │   ├── Controllers/

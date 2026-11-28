@@ -1,7 +1,7 @@
 using Application.Users.DTOs;
 using Application.Users.Queries.ListUsers;
 
-namespace Application.Interfaces;
+namespace Application.Users.Interfaces;
 
 public interface IUserReadService
 {

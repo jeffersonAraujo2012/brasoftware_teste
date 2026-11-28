@@ -1,4 +1,4 @@
-using Application.Interfaces;
+using Application.Users.Interfaces;
 using Infra.Persistence;
 using Infra.Persistence.ReadServices;
 using Infra.Persistence.Repositories;

@@ -1,5 +1,5 @@
 using Application.Exceptions;
-using Application.Interfaces;
+using Application.Users.Interfaces;
 using MediatR;
 
 namespace Application.Users.Commands.DeleteUser;

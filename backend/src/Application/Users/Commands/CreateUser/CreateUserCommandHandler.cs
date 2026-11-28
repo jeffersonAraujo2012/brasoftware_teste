@@ -1,5 +1,5 @@
-using Application.Interfaces;
 using Application.Users.DTOs;
+using Application.Users.Interfaces;
 using Domain.Entities;
 using Domain.ValueObjects;
 using MediatR;

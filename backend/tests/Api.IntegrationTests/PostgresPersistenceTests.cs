@@ -1,6 +1,6 @@
 using Api.IntegrationTests.Fixtures;
 using Application.Exceptions;
-using Application.Interfaces;
+using Application.Users.Interfaces;
 using Domain.Entities;
 using Domain.Enums;
 using Domain.ValueObjects;

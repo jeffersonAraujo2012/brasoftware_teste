@@ -1,6 +1,6 @@
 using System.Linq.Expressions;
-using Application.Interfaces;
 using Application.Users.DTOs;
+using Application.Users.Interfaces;
 using Application.Users.Queries.ListUsers;
 using Domain.Entities;
 using Microsoft.EntityFrameworkCore;

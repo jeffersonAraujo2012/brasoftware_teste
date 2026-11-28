@@ -1,6 +1,6 @@
 using Application.Exceptions;
-using Application.Interfaces;
 using Application.Users.DTOs;
+using Application.Users.Interfaces;
 using MediatR;
 
 namespace Application.Users.Queries.GetUser;
