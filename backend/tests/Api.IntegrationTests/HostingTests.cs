@@ -22,6 +22,20 @@ public sealed class HostingTests
         Assert.Equal(expected, response.StatusCode);
     }
 
+    [Theory]
+    [InlineData("Development", HttpStatusCode.OK)]
+    [InlineData("Production", HttpStatusCode.NotFound)]
+    public async Task ScalarIsAvailableOnlyInDevelopment(string environment, HttpStatusCode expected)
+    {
+        using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(
+            builder => builder.UseEnvironment(environment));
+        using var client = factory.CreateClient();
+
+        using var response = await client.GetAsync("/scalar/v1");
+
+        Assert.Equal(expected, response.StatusCode);
+    }
+
     [Fact]
     public async Task OpenApiDescribesStatusAsContractStrings()
     {

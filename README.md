@@ -34,7 +34,7 @@ dotnet ef database update --project src/Infra --startup-project src/Api
 dotnet run --project src/Api --no-launch-profile --urls http://127.0.0.1:5080
 ```
 
-O ambiente `Development` carrega `backend/src/Api/appsettings.Development.json` e serve o OpenAPI em `http://127.0.0.1:5080/openapi/v1.json`. Os appsettings versionados contêm apenas configurações compartilhadas. Mantenha a conexão em variável de ambiente ou em User Secrets. Se a interface rodar em outra origem, configure a origem exata em `Cors:AllowedOrigins`.
+O ambiente `Development` carrega `backend/src/Api/appsettings.Development.json` e serve o OpenAPI em `http://127.0.0.1:5080/openapi/v1.json` e a interface do Scalar, para explorar e testar as rotas, em `http://127.0.0.1:5080/scalar`. Os dois só existem nesse ambiente. Ao rodar pela IDE com os perfis do `launchSettings.json`, o navegador abre o Scalar em `http://localhost:5015/scalar`. Os appsettings versionados contêm apenas configurações compartilhadas. Mantenha a conexão em variável de ambiente ou em User Secrets. Se a interface rodar em outra origem, configure a origem exata em `Cors:AllowedOrigins`.
 
 ## Experimentar o contrato
 
