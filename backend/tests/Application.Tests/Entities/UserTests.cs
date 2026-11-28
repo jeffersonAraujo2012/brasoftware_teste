@@ -45,6 +45,31 @@ public sealed class UserTests
     }
 
     [Fact]
+    public void CreateRejectsInvalidProfile()
+    {
+        Assert.Throws<DomainException>(() =>
+            User.Create("   ", OriginalEmail, OriginalCpf, CreatedAt, UserStatus.Active));
+        Assert.Throws<DomainException>(() =>
+            User.Create(new string('x', User.MaxFullNameLength + 1), OriginalEmail, OriginalCpf, CreatedAt, UserStatus.Active));
+        Assert.Throws<DomainException>(() =>
+            User.Create("Sample Person", OriginalEmail, OriginalCpf, CreatedAt, (UserStatus)42));
+        Assert.Throws<ArgumentNullException>(() =>
+            User.Create("Sample Person", null!, OriginalCpf, CreatedAt, UserStatus.Active));
+        Assert.Throws<ArgumentNullException>(() =>
+            User.Create("Sample Person", OriginalEmail, null!, CreatedAt, UserStatus.Active));
+    }
+
+    [Fact]
+    public void CreateAcceptsFullNameAtMaximumLength()
+    {
+        var fullName = new string('x', User.MaxFullNameLength);
+
+        var user = User.Create(fullName, OriginalEmail, OriginalCpf, CreatedAt, UserStatus.Active);
+
+        Assert.Equal(fullName, user.FullName);
+    }
+
+    [Fact]
     public void UpdateRejectsInvalidProfileWithoutChangingUser()
     {
         var user = User.Create("Sample Person", OriginalEmail, OriginalCpf, CreatedAt, UserStatus.Active);
@@ -52,12 +77,26 @@ public sealed class UserTests
         var newCpf = Cpf.Create("52998224725");
 
         Assert.Throws<DomainException>(() => user.Update("   ", newEmail, newCpf, UserStatus.Inactive));
-        Assert.Throws<DomainException>(() => user.Update(new string('x', 151), newEmail, newCpf, UserStatus.Inactive));
+        Assert.Throws<DomainException>(() =>
+            user.Update(new string('x', User.MaxFullNameLength + 1), newEmail, newCpf, UserStatus.Inactive));
         Assert.Throws<DomainException>(() => user.Update("New Name", newEmail, newCpf, (UserStatus)42));
+        Assert.Throws<ArgumentNullException>(() => user.Update("New Name", null!, newCpf, UserStatus.Inactive));
+        Assert.Throws<ArgumentNullException>(() => user.Update("New Name", newEmail, null!, UserStatus.Inactive));
 
         Assert.Equal("Sample Person", user.FullName);
         Assert.Equal(OriginalEmail, user.Email);
         Assert.Equal(OriginalCpf, user.Cpf);
         Assert.Equal(UserStatus.Active, user.Status);
+    }
+
+    [Fact]
+    public void UpdateAcceptsFullNameAtMaximumLength()
+    {
+        var user = User.Create("Sample Person", OriginalEmail, OriginalCpf, CreatedAt, UserStatus.Active);
+        var fullName = new string('x', User.MaxFullNameLength);
+
+        user.Update(fullName, OriginalEmail, OriginalCpf, UserStatus.Active);
+
+        Assert.Equal(fullName, user.FullName);
     }
 }
