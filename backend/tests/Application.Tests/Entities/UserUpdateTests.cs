@@ -18,8 +18,6 @@ public sealed class UserUpdateTests
     private static readonly Email NewEmail = Email.Create("new@example.test");
     private static readonly Cpf NewCpf = Cpf.Create("52998224725");
 
-    // ArgumentNullException.ThrowIfNull(fullName);
-
     [Fact]
     public void RejectsNullFullName()
     {
@@ -31,8 +29,6 @@ public sealed class UserUpdateTests
         Assert.Equal("fullName", error.ParamName);
         AssertKeepsOriginalData(user);
     }
-
-    // ArgumentNullException.ThrowIfNull(email);
 
     [Fact]
     public void RejectsNullEmail()
@@ -46,8 +42,6 @@ public sealed class UserUpdateTests
         AssertKeepsOriginalData(user);
     }
 
-    // ArgumentNullException.ThrowIfNull(cpf);
-
     [Fact]
     public void RejectsNullCpf()
     {
@@ -59,8 +53,6 @@ public sealed class UserUpdateTests
         Assert.Equal("cpf", error.ParamName);
         AssertKeepsOriginalData(user);
     }
-
-    // var normalizedName = fullName.Trim();
 
     [Fact]
     public void TrimsSpacesAroundFullName()
@@ -81,8 +73,6 @@ public sealed class UserUpdateTests
 
         Assert.Equal("New  Name", user.FullName);
     }
-
-    // if (normalizedName.Length is 0 or > MaxFullNameLength) throw
 
     [Fact]
     public void RejectsEmptyFullName()
@@ -143,8 +133,6 @@ public sealed class UserUpdateTests
         Assert.Equal(fullName, user.FullName);
     }
 
-    // if (!Enum.IsDefined(status)) throw
-
     [Fact]
     public void RejectsUndefinedStatus()
     {
@@ -168,8 +156,6 @@ public sealed class UserUpdateTests
 
         Assert.Equal(status, user.Status);
     }
-
-    // FullName = ...; Email = ...; Cpf = ...; Status = ...;
 
     [Fact]
     public void AssignsEveryEditableField()

@@ -16,8 +16,6 @@ public sealed class UserCreateTests
     private static readonly Email ValidEmail = Email.Create("person@example.test");
     private static readonly Cpf ValidCpf = Cpf.Create("01234567890");
 
-    // ArgumentNullException.ThrowIfNull(fullName);
-
     [Fact]
     public void RejectsNullFullName()
     {
@@ -26,8 +24,6 @@ public sealed class UserCreateTests
 
         Assert.Equal("fullName", error.ParamName);
     }
-
-    // ArgumentNullException.ThrowIfNull(email);
 
     [Fact]
     public void RejectsNullEmail()
@@ -38,8 +34,6 @@ public sealed class UserCreateTests
         Assert.Equal("email", error.ParamName);
     }
 
-    // ArgumentNullException.ThrowIfNull(cpf);
-
     [Fact]
     public void RejectsNullCpf()
     {
@@ -48,8 +42,6 @@ public sealed class UserCreateTests
 
         Assert.Equal("cpf", error.ParamName);
     }
-
-    // var normalizedName = fullName.Trim();
 
     [Fact]
     public void TrimsSpacesAroundFullName()
@@ -66,8 +58,6 @@ public sealed class UserCreateTests
 
         Assert.Equal("Sample  Person", user.FullName);
     }
-
-    // if (normalizedName.Length is 0 or > MaxFullNameLength) throw
 
     [Fact]
     public void RejectsEmptyFullName()
@@ -118,8 +108,6 @@ public sealed class UserCreateTests
         Assert.Equal(fullName, user.FullName);
     }
 
-    // if (!Enum.IsDefined(status)) throw
-
     [Fact]
     public void RejectsUndefinedStatus()
     {
@@ -139,8 +127,6 @@ public sealed class UserCreateTests
         Assert.Equal(status, user.Status);
     }
 
-    // if (createdAt.Kind != DateTimeKind.Utc) throw
-
     [Theory]
     [InlineData(DateTimeKind.Unspecified)]
     [InlineData(DateTimeKind.Local)]
@@ -153,8 +139,6 @@ public sealed class UserCreateTests
 
         Assert.Equal(CreatedAtError, error.Message);
     }
-
-    // return new User { FullName, Email, Cpf, CreatedAt, Status }
 
     [Fact]
     public void AssignsEveryField()
