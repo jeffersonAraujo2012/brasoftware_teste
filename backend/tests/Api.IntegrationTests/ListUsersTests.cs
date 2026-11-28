@@ -13,6 +13,7 @@ namespace Api.IntegrationTests;
 [Collection("PostgreSQL")]
 public sealed class ListUsersTests(PostgresFixture postgres)
 {
+    private const int PageSizeDefault = 20;
     private static readonly Seed[] Seeds =
     [
         new(4, "Morgan Lee", "m@example.test", "11144477735", 2, UserStatus.Inactive),
@@ -29,8 +30,17 @@ public sealed class ListUsersTests(PostgresFixture postgres)
 
         var page = await ReadPageAsync(client);
 
-        AssertMetadata(page, pageNumber: 1, pageSize: 20, totalItems: 4, totalPages: 1);
-        Assert.Equal(ExpectedEmails("BADC"), ListedEmails(page));
+        AssertMetadata(page, pageNumber: 1, pageSize: PageSizeDefault, totalItems: Seeds.Length, totalPages: (Seeds.Length + PageSizeDefault - 1) / PageSizeDefault);
+
+        // Newest creation date first; users created on the same day come in insertion order.
+        string[] expectedEmails =
+        [
+            "b@example.test", // created on Jan 3
+            "z@example.test", // created on Jan 2, inserted first
+            "m@example.test", // created on Jan 2, inserted last
+            "a@example.test"  // created on Jan 1
+        ];
+        Assert.Equal(expectedEmails, ListedEmails(page));
     }
 
     [Fact]
@@ -42,7 +52,10 @@ public sealed class ListUsersTests(PostgresFixture postgres)
         var page = await ReadPageAsync(client, "?page=2&pageSize=3");
 
         AssertMetadata(page, pageNumber: 2, pageSize: 3, totalItems: 4, totalPages: 2);
-        Assert.Equal(ExpectedEmails("C"), ListedEmails(page));
+
+        // Default order is b@, z@, m@, a@; page 2 of size 3 holds only the fourth user.
+        string[] expectedEmails = ["a@example.test"];
+        Assert.Equal(expectedEmails, ListedEmails(page));
     }
 
     [Fact]
@@ -53,7 +66,7 @@ public sealed class ListUsersTests(PostgresFixture postgres)
 
         var page = await ReadPageAsync(client);
 
-        AssertMetadata(page, pageNumber: 1, pageSize: 20, totalItems: 0, totalPages: 0);
+        AssertMetadata(page, pageNumber: 1, pageSize: PageSizeDefault, totalItems: 0, totalPages: 0);
         Assert.Empty(ListedEmails(page));
     }
 
@@ -69,25 +82,35 @@ public sealed class ListUsersTests(PostgresFixture postgres)
         Assert.Empty(ListedEmails(page));
     }
 
+    // Ties on the sorted field always fall back to insertion order: z@, b@, a@, m@.
+    public static TheoryData<string, string, string[]> SortCases => new()
+    {
+        // Both "Alex Brown" users tie, so b@ (inserted second) comes before a@ (inserted third).
+        { "fullName", "asc", ["b@example.test", "a@example.test", "m@example.test", "z@example.test"] },
+        { "fullName", "desc", ["z@example.test", "m@example.test", "b@example.test", "a@example.test"] },
+        { "email", "asc", ["a@example.test", "b@example.test", "m@example.test", "z@example.test"] },
+        { "email", "desc", ["z@example.test", "m@example.test", "b@example.test", "a@example.test"] },
+        // CPFs: b@ 012..., m@ 111..., z@ 123..., a@ 529...
+        { "cpf", "asc", ["b@example.test", "m@example.test", "z@example.test", "a@example.test"] },
+        { "cpf", "desc", ["a@example.test", "z@example.test", "m@example.test", "b@example.test"] },
+        // Creation days: a@ Jan 1, z@ and m@ Jan 2 (z@ inserted first), b@ Jan 3.
+        { "createdAt", "asc", ["a@example.test", "z@example.test", "m@example.test", "b@example.test"] },
+        { "createdAt", "desc", ["b@example.test", "z@example.test", "m@example.test", "a@example.test"] },
+        // Status sorts as text: "active" (b@, a@) before "inactive" (z@, m@).
+        { "status", "asc", ["b@example.test", "a@example.test", "z@example.test", "m@example.test"] },
+        { "status", "desc", ["z@example.test", "m@example.test", "b@example.test", "a@example.test"] }
+    };
+
     [Theory]
-    [InlineData("fullName", "asc", "BCDA")]
-    [InlineData("fullName", "desc", "ADBC")]
-    [InlineData("email", "asc", "CBDA")]
-    [InlineData("email", "desc", "ADBC")]
-    [InlineData("cpf", "asc", "BDAC")]
-    [InlineData("cpf", "desc", "CADB")]
-    [InlineData("createdAt", "asc", "CADB")]
-    [InlineData("createdAt", "desc", "BADC")]
-    [InlineData("status", "asc", "BCAD")]
-    [InlineData("status", "desc", "ADBC")]
-    public async Task SortsByRequestedFieldAndDirection(string field, string direction, string expected)
+    [MemberData(nameof(SortCases))]
+    public async Task SortsByRequestedFieldAndDirection(string field, string direction, string[] expectedEmails)
     {
         await using var factory = await CreateSeededFactoryAsync();
         using var client = factory.CreateClient();
 
         var page = await ReadPageAsync(client, $"?sortBy={field}&sortDirection={direction}");
 
-        Assert.Equal(ExpectedEmails(expected), ListedEmails(page));
+        Assert.Equal(expectedEmails, ListedEmails(page));
     }
 
     [Theory]
@@ -102,8 +125,9 @@ public sealed class ListUsersTests(PostgresFixture postgres)
         var first = await ReadPageAsync(client, $"{query}&page={firstPage}");
         var second = await ReadPageAsync(client, $"{query}&page={firstPage + 1}");
 
-        Assert.Equal(SeedEmail(2), Assert.Single(ListedEmails(first)));
-        Assert.Equal(SeedEmail(3), Assert.Single(ListedEmails(second)));
+        // Both "Alex Brown" users tie on name; b@ was inserted before a@, so it comes first in either direction.
+        Assert.Equal("b@example.test", Assert.Single(ListedEmails(first)));
+        Assert.Equal("a@example.test", Assert.Single(ListedEmails(second)));
     }
 
     [Theory]
@@ -154,9 +178,13 @@ public sealed class ListUsersTests(PostgresFixture postgres)
             // Save one seed at a time so the database assigns identity values in insertion order.
             foreach (var seed in Seeds.OrderBy(seed => seed.InsertionOrder))
             {
-                database.Users.Add(User.Create(
-                    seed.FullName, Email.Create(seed.Email), Cpf.Create(seed.Cpf),
-                    new DateTime(2026, 1, seed.Day, 10, 0, 0, DateTimeKind.Utc), seed.Status));
+                var user = User.Create(
+                    seed.FullName,
+                    Email.Create(seed.Email),
+                    Cpf.Create(seed.Cpf),
+                    new DateTime(2026, 1, seed.Day, 10, 0, 0, DateTimeKind.Utc),
+                    seed.Status);
+                database.Users.Add(user);
                 await database.SaveChangesAsync();
             }
 
@@ -186,10 +214,6 @@ public sealed class ListUsersTests(PostgresFixture postgres)
 
     private static IEnumerable<string> ListedEmails(JsonElement page)
         => page.GetProperty("items").EnumerateArray().Select(user => user.GetProperty("email").GetString()!);
-
-    private static IEnumerable<string> ExpectedEmails(string sequence) => sequence.Select(letter => SeedEmail(letter - 'A' + 1));
-
-    private static string SeedEmail(int insertionOrder) => Seeds.Single(seed => seed.InsertionOrder == insertionOrder).Email;
 
     private sealed record Seed(int InsertionOrder, string FullName, string Email, string Cpf, int Day, UserStatus Status);
 }
