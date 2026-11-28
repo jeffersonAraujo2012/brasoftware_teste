@@ -20,6 +20,7 @@ public sealed class User : Entity
 
     public static User Create(string fullName, Email email, Cpf cpf, DateTime createdAt, UserStatus status)
     {
+        ArgumentNullException.ThrowIfNull(fullName);
         ArgumentNullException.ThrowIfNull(email);
         ArgumentNullException.ThrowIfNull(cpf);
         var normalizedName = fullName.Trim();
@@ -51,6 +52,7 @@ public sealed class User : Entity
 
     public void Update(string fullName, Email email, Cpf cpf, UserStatus status)
     {
+        ArgumentNullException.ThrowIfNull(fullName);
         ArgumentNullException.ThrowIfNull(email);
         ArgumentNullException.ThrowIfNull(cpf);
         var normalizedName = fullName.Trim();
