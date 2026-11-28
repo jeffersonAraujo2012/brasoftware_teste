@@ -1,0 +1,18 @@
+import { Suspense } from "react";
+import { CreateUserDialog, UserListSection, UserListSkeleton } from "@/modules/users";
+import { PageHeader } from "@/shared/components/page-header";
+
+export default function UsersPage({ searchParams }: PageProps<"/users">) {
+  return (
+    <>
+      <PageHeader
+        title="Usuários"
+        description="Consulte, cadastre, edite e exclua usuários."
+        actions={<CreateUserDialog />}
+      />
+      <Suspense fallback={<UserListSkeleton />}>
+        <UserListSection searchParams={searchParams} />
+      </Suspense>
+    </>
+  );
+}

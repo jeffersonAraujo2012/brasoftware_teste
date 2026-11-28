@@ -1,16 +1,17 @@
-# API de gestão de usuários
+# Gestão de usuários
 
-Prova de conceito em .NET 10 para cadastrar, consultar, listar, atualizar e excluir usuários. Os dados são persistidos em PostgreSQL. O [contrato da API](docs/especificacao-api.md) descreve os campos, a validação e as respostas HTTP.
+Prova de conceito para cadastrar, consultar, listar, atualizar e excluir usuários. A API em .NET 10 fica em `backend/` e persiste os dados em PostgreSQL. A interface em Next.js fica em `frontend/`. O [contrato da API](docs/especificacao-api.md) descreve os campos, a validação e as respostas HTTP.
 
 ## Estrutura da solução
 
-A solução está em `backend/UserManagement.slnx`.
+A solução .NET está em `backend/UserManagement.slnx`.
 
 - `backend/src/Domain` contém a entidade `User` (`Entities/`), o enum `UserStatus` (`Enums/`), os objetos de valor `Cpf` e `Email` (`ValueObjects/`) e a `DomainException` (`Exceptions/`).
 - `backend/src/Application` contém os behaviors do MediatR (`Behaviors/`), as exceções da aplicação (`Exceptions/`) e os casos de uso em `Users/`. Cada command fica em `Users/Commands/<Caso>/` e cada query em `Users/Queries/<Caso>/`, com request, handler e validator em arquivos separados. Os DTOs ficam em `Users/DTOs/`, e as interfaces de persistência e leitura de usuários, em `Users/Interfaces/`.
 - `backend/src/Api` contém os controllers, os contratos HTTP (`Requests/` e `Responses/`), o tratamento de erros, o conversor JSON do status e o OpenAPI.
 - `backend/src/Infra` contém o DbContext, o repositório, o serviço de leitura e as migrations.
 - `backend/tests` contém os testes de aplicação e os testes HTTP com PostgreSQL.
+- `frontend` contém a interface em Next.js e Tailwind CSS, com as rotas em `src/app` e o módulo de usuários em `src/modules/users`. O [README da interface](frontend/README.md) explica a estrutura e os comandos.
 
 ## Executar localmente
 
