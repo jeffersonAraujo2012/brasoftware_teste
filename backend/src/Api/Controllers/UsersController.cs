@@ -41,7 +41,7 @@ public sealed class UsersController(ISender sender) : ControllerBase
     [ProducesResponseType(typeof(UserResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<UserResponse>> GetById(Guid id, CancellationToken cancellationToken)
+    public async Task<ActionResult<UserResponse>> GetById(long id, CancellationToken cancellationToken)
     {
         var user = await sender.Send(new GetUserQuery(id), cancellationToken);
         return Ok(UserResponse.From(user));
@@ -53,7 +53,7 @@ public sealed class UsersController(ISender sender) : ControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     public async Task<ActionResult<UserResponse>> Update(
-        Guid id, UpdateUserRequest request, CancellationToken cancellationToken)
+        long id, UpdateUserRequest request, CancellationToken cancellationToken)
     {
         var user = await sender.Send(new UpdateUserCommand(id, request.FullName, request.Email, request.Cpf, request.Status),
             cancellationToken);
@@ -64,7 +64,7 @@ public sealed class UsersController(ISender sender) : ControllerBase
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken)
+    public async Task<IActionResult> Delete(long id, CancellationToken cancellationToken)
     {
         await sender.Send(new DeleteUserCommand(id), cancellationToken);
         return NoContent();

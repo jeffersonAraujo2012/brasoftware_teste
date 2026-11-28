@@ -7,7 +7,6 @@ namespace Application.Tests.Entities;
 
 public sealed class UserTests
 {
-    private static readonly Guid Id = Guid.Parse("c42c5805-cab8-4723-84e4-ee1ab50b36c9");
     private static readonly DateTime CreatedAt = new(2026, 1, 1, 10, 0, 0, DateTimeKind.Utc);
     private static readonly Email OriginalEmail = Email.Create("person@example.test");
     private static readonly Cpf OriginalCpf = Cpf.Create("01234567890");
@@ -15,7 +14,7 @@ public sealed class UserTests
     [Fact]
     public void CreateTrimsFullName()
     {
-        var user = User.Create(Id, "  Sample Person  ", OriginalEmail, OriginalCpf, CreatedAt, UserStatus.Active);
+        var user = User.Create("  Sample Person  ", OriginalEmail, OriginalCpf, CreatedAt, UserStatus.Active);
 
         Assert.Equal("Sample Person", user.FullName);
         Assert.Equal(OriginalEmail, user.Email);
@@ -23,13 +22,12 @@ public sealed class UserTests
     }
 
     [Fact]
-    public void UpdateKeepsIdentityAndCreationDate()
+    public void UpdateKeepsCreationDate()
     {
-        var user = User.Create(Id, "Sample Person", OriginalEmail, OriginalCpf, CreatedAt, UserStatus.Active);
+        var user = User.Create("Sample Person", OriginalEmail, OriginalCpf, CreatedAt, UserStatus.Active);
 
         user.Update(" New Name ", Email.Create("new@example.test"), Cpf.Create("529.982.247-25"), UserStatus.Inactive);
 
-        Assert.Equal(Id, user.Id);
         Assert.Equal(CreatedAt, user.CreatedAt);
         Assert.Equal(DateTimeKind.Utc, user.CreatedAt.Kind);
         Assert.Equal("New Name", user.FullName);
@@ -39,19 +37,17 @@ public sealed class UserTests
     }
 
     [Fact]
-    public void CreateRejectsEmptyIdAndNonUtcTime()
+    public void CreateRejectsNonUtcTime()
     {
         Assert.Throws<DomainException>(() =>
-            User.Create(Guid.Empty, "Sample Person", OriginalEmail, OriginalCpf, CreatedAt, UserStatus.Active));
-        Assert.Throws<DomainException>(() =>
-            User.Create(Id, "Sample Person", OriginalEmail, OriginalCpf,
+            User.Create("Sample Person", OriginalEmail, OriginalCpf,
                 DateTime.SpecifyKind(CreatedAt, DateTimeKind.Unspecified), UserStatus.Active));
     }
 
     [Fact]
     public void UpdateRejectsInvalidProfileWithoutChangingUser()
     {
-        var user = User.Create(Id, "Sample Person", OriginalEmail, OriginalCpf, CreatedAt, UserStatus.Active);
+        var user = User.Create("Sample Person", OriginalEmail, OriginalCpf, CreatedAt, UserStatus.Active);
         var newEmail = Email.Create("new@example.test");
         var newCpf = Cpf.Create("52998224725");
 

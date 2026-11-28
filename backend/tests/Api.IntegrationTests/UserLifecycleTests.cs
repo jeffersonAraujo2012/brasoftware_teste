@@ -15,8 +15,9 @@ namespace Api.IntegrationTests;
 [Collection("PostgreSQL")]
 public sealed class UserLifecycleTests(PostgresFixture postgres)
 {
-    private const string MissingId = "a62c5805-cab8-4723-84e4-ee1ab50b36c9";
-    private const string EmptyId = "00000000-0000-0000-0000-000000000000";
+    private const string MissingId = "999999";
+    private const string ZeroId = "0";
+    private const string NegativeId = "-1";
 
     [Fact]
     public async Task GetUpdateDeleteUserLifecycle()
@@ -28,13 +29,13 @@ public sealed class UserLifecycleTests(PostgresFixture postgres)
         using var get = await client.GetAsync(location);
         Assert.Equal(HttpStatusCode.OK, get.StatusCode);
         var found = await get.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.Equal(original.GetProperty("id").GetGuid(), found.GetProperty("id").GetGuid());
+        Assert.Equal(original.GetProperty("id").GetInt64(), found.GetProperty("id").GetInt64());
 
         using var put = await client.PutAsJsonAsync(location,
             new { fullName = " Updated Person ", email = " NEW@EXAMPLE.TEST ", cpf = "529.982.247-25", status = "inactive" });
         Assert.Equal(HttpStatusCode.OK, put.StatusCode);
         var updated = await put.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.Equal(original.GetProperty("id").GetGuid(), updated.GetProperty("id").GetGuid());
+        Assert.Equal(original.GetProperty("id").GetInt64(), updated.GetProperty("id").GetInt64());
         Assert.Equal(original.GetProperty("createdAt").GetDateTime(), updated.GetProperty("createdAt").GetDateTime());
         Assert.Equal("Updated Person", updated.GetProperty("fullName").GetString());
         Assert.Equal("new@example.test", updated.GetProperty("email").GetString());
@@ -70,12 +71,13 @@ public sealed class UserLifecycleTests(PostgresFixture postgres)
     }
 
     [Theory]
-    [InlineData("GET", "not-a-uuid")]
-    [InlineData("PUT", "not-a-uuid")]
-    [InlineData("DELETE", "not-a-uuid")]
-    [InlineData("GET", EmptyId)]
-    [InlineData("PUT", EmptyId)]
-    [InlineData("DELETE", EmptyId)]
+    [InlineData("GET", "not-a-number")]
+    [InlineData("PUT", "not-a-number")]
+    [InlineData("DELETE", "not-a-number")]
+    [InlineData("GET", ZeroId)]
+    [InlineData("GET", NegativeId)]
+    [InlineData("PUT", ZeroId)]
+    [InlineData("DELETE", ZeroId)]
     public async Task InvalidIdReturns400(string method, string id)
     {
         await using var factory = await ApiFactory.CreateAsync(postgres);
@@ -161,7 +163,7 @@ public sealed class UserLifecycleTests(PostgresFixture postgres)
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var recovered = await response.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.Equal(created.GetProperty("id").GetGuid(), recovered.GetProperty("id").GetGuid());
+        Assert.Equal(created.GetProperty("id").GetInt64(), recovered.GetProperty("id").GetInt64());
     }
 
     [Fact]
@@ -214,7 +216,7 @@ public sealed class UserLifecycleTests(PostgresFixture postgres)
 
     private sealed class FailingReadService : IUserReadService
     {
-        public Task<UserDto?> GetByIdAsync(Guid id, CancellationToken cancellationToken) =>
+        public Task<UserDto?> GetByIdAsync(long id, CancellationToken cancellationToken) =>
             throw new InvalidOperationException("probe-internal-error");
 
         public Task<(IReadOnlyList<UserDto> Items, int TotalItems)> ListAsync(

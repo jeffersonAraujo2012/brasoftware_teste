@@ -3,4 +3,4 @@ using MediatR;
 
 namespace Application.Users.Queries.GetUser;
 
-public sealed record GetUserQuery(Guid Id) : IRequest<UserDto>;
+public sealed record GetUserQuery(long Id) : IRequest<UserDto>;

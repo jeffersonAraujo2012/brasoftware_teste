@@ -5,7 +5,7 @@ namespace Application.Tests.Users.Commands.UpdateUser;
 
 public sealed class UpdateUserCommandValidatorTests
 {
-    private static readonly UpdateUserCommand Valid = new(Guid.Parse("c42c5805-cab8-4723-84e4-ee1ab50b36c9"),
+    private static readonly UpdateUserCommand Valid = new(1,
         "Sample Person", "person@example.test", "012.345.678-90", UserStatus.Inactive);
 
     private readonly UpdateUserCommandValidator _validator = new();
@@ -19,7 +19,7 @@ public sealed class UpdateUserCommandValidatorTests
     [Fact]
     public void EveryInvalidFieldIsReported()
     {
-        var command = new UpdateUserCommand(Guid.Empty, "", "no-at-sign", "111.111.111-11", null);
+        var command = new UpdateUserCommand(0, "", "no-at-sign", "111.111.111-11", null);
 
         var result = _validator.Validate(command);
 

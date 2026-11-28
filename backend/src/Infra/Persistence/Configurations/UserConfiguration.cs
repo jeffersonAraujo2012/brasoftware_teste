@@ -17,7 +17,7 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
             "ck_users_status", "status IN ('active', 'inactive')"));
         builder.HasKey(user => user.Id).HasName("pk_users");
 
-        builder.Property(user => user.Id).HasColumnName("id").ValueGeneratedNever();
+        builder.Property(user => user.Id).HasColumnName("id").UseIdentityByDefaultColumn();
         builder.Property(user => user.FullName).HasColumnName("full_name").HasMaxLength(User.MaxFullNameLength).IsRequired();
         builder.Property(user => user.Email).HasColumnName("email").HasMaxLength(Email.MaxLength)
             .HasConversion(email => email.Value, value => Email.Create(value))

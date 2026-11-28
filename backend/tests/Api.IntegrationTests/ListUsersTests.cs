@@ -30,7 +30,7 @@ public sealed class ListUsersTests(PostgresFixture postgres)
         var page = await ReadPageAsync(client);
 
         AssertMetadata(page, pageNumber: 1, pageSize: 20, totalItems: 4, totalPages: 1);
-        Assert.Equal(ExpectedIds("BADC"), ListedIds(page));
+        Assert.Equal(ExpectedEmails("BADC"), ListedEmails(page));
     }
 
     [Fact]
@@ -42,7 +42,7 @@ public sealed class ListUsersTests(PostgresFixture postgres)
         var page = await ReadPageAsync(client, "?page=2&pageSize=3");
 
         AssertMetadata(page, pageNumber: 2, pageSize: 3, totalItems: 4, totalPages: 2);
-        Assert.Equal(ExpectedIds("C"), ListedIds(page));
+        Assert.Equal(ExpectedEmails("C"), ListedEmails(page));
     }
 
     [Fact]
@@ -54,7 +54,7 @@ public sealed class ListUsersTests(PostgresFixture postgres)
         var page = await ReadPageAsync(client);
 
         AssertMetadata(page, pageNumber: 1, pageSize: 20, totalItems: 0, totalPages: 0);
-        Assert.Empty(ListedIds(page));
+        Assert.Empty(ListedEmails(page));
     }
 
     [Fact]
@@ -66,7 +66,7 @@ public sealed class ListUsersTests(PostgresFixture postgres)
         var page = await ReadPageAsync(client, "?page=2147483647&pageSize=100");
 
         AssertMetadata(page, pageNumber: int.MaxValue, pageSize: 100, totalItems: 4, totalPages: 1);
-        Assert.Empty(ListedIds(page));
+        Assert.Empty(ListedEmails(page));
     }
 
     [Theory]
@@ -87,7 +87,7 @@ public sealed class ListUsersTests(PostgresFixture postgres)
 
         var page = await ReadPageAsync(client, $"?sortBy={field}&sortDirection={direction}");
 
-        Assert.Equal(ExpectedIds(expected), ListedIds(page));
+        Assert.Equal(ExpectedEmails(expected), ListedEmails(page));
     }
 
     [Theory]
@@ -102,8 +102,8 @@ public sealed class ListUsersTests(PostgresFixture postgres)
         var first = await ReadPageAsync(client, $"{query}&page={firstPage}");
         var second = await ReadPageAsync(client, $"{query}&page={firstPage + 1}");
 
-        Assert.Equal(UserId(2), Assert.Single(ListedIds(first)));
-        Assert.Equal(UserId(3), Assert.Single(ListedIds(second)));
+        Assert.Equal(SeedEmail(2), Assert.Single(ListedEmails(first)));
+        Assert.Equal(SeedEmail(3), Assert.Single(ListedEmails(second)));
     }
 
     [Theory]
@@ -151,10 +151,15 @@ public sealed class ListUsersTests(PostgresFixture postgres)
         {
             await using var scope = factory.Services.CreateAsyncScope();
             var database = scope.ServiceProvider.GetRequiredService<UserManagementDbContext>();
-            database.Users.AddRange(Seeds.Select(seed => User.Create(
-                UserId(seed.Id), seed.FullName, Email.Create(seed.Email), Cpf.Create(seed.Cpf),
-                new DateTime(2026, 1, seed.Day, 10, 0, 0, DateTimeKind.Utc), seed.Status)));
-            await database.SaveChangesAsync();
+            // Save one seed at a time so the database assigns identity values in insertion order.
+            foreach (var seed in Seeds.OrderBy(seed => seed.InsertionOrder))
+            {
+                database.Users.Add(User.Create(
+                    seed.FullName, Email.Create(seed.Email), Cpf.Create(seed.Cpf),
+                    new DateTime(2026, 1, seed.Day, 10, 0, 0, DateTimeKind.Utc), seed.Status));
+                await database.SaveChangesAsync();
+            }
+
             return factory;
         }
         catch
@@ -179,12 +184,12 @@ public sealed class ListUsersTests(PostgresFixture postgres)
         Assert.Equal(totalPages, page.GetProperty("totalPages").GetInt32());
     }
 
-    private static IEnumerable<Guid> ListedIds(JsonElement page)
-        => page.GetProperty("items").EnumerateArray().Select(user => user.GetProperty("id").GetGuid());
+    private static IEnumerable<string> ListedEmails(JsonElement page)
+        => page.GetProperty("items").EnumerateArray().Select(user => user.GetProperty("email").GetString()!);
 
-    private static IEnumerable<Guid> ExpectedIds(string sequence) => sequence.Select(letter => UserId(letter - 'A' + 1));
+    private static IEnumerable<string> ExpectedEmails(string sequence) => sequence.Select(letter => SeedEmail(letter - 'A' + 1));
 
-    private static Guid UserId(int id) => Guid.Parse($"00000000-0000-0000-0000-{id:D12}");
+    private static string SeedEmail(int insertionOrder) => Seeds.Single(seed => seed.InsertionOrder == insertionOrder).Email;
 
-    private sealed record Seed(int Id, string FullName, string Email, string Cpf, int Day, UserStatus Status);
+    private sealed record Seed(int InsertionOrder, string FullName, string Email, string Cpf, int Day, UserStatus Status);
 }

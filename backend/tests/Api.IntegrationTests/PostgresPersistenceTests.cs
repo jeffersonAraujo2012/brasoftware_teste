@@ -20,7 +20,7 @@ public sealed class PostgresPersistenceTests(PostgresFixture postgres)
     public async Task MigrationCreatesUsersWithUtcTimestamp()
     {
         await using var factory = await ApiFactory.CreateAsync(postgres);
-        var user = User.Create(Guid.NewGuid(), "Sample Person", Email.Create("person@example.test"),
+        var user = User.Create("Sample Person", Email.Create("person@example.test"),
             Cpf.Create("01234567890"), CreatedAt, UserStatus.Inactive);
 
         await InsertAsync(factory, user);
@@ -42,9 +42,9 @@ public sealed class PostgresPersistenceTests(PostgresFixture postgres)
     public async Task UniqueIndexesReportConflictField(string email, string cpf, string expectedField)
     {
         await using var factory = await ApiFactory.CreateAsync(postgres);
-        await InsertAsync(factory, User.Create(Guid.NewGuid(), "Sample Person", Email.Create("person@example.test"),
+        await InsertAsync(factory, User.Create("Sample Person", Email.Create("person@example.test"),
             Cpf.Create("01234567890"), CreatedAt, UserStatus.Active));
-        var candidate = User.Create(Guid.NewGuid(), "Another Person", Email.Create(email), Cpf.Create(cpf),
+        var candidate = User.Create("Another Person", Email.Create(email), Cpf.Create(cpf),
             CreatedAt, UserStatus.Active);
 
         var error = await Assert.ThrowsAsync<UserConflictException>(() => InsertAsync(factory, candidate));
@@ -56,7 +56,7 @@ public sealed class PostgresPersistenceTests(PostgresFixture postgres)
     public async Task MigrationRejectsInvalidStatusAtDatabase()
     {
         await using var factory = await ApiFactory.CreateAsync(postgres);
-        var user = User.Create(Guid.NewGuid(), "Sample Person", Email.Create("person@example.test"),
+        var user = User.Create("Sample Person", Email.Create("person@example.test"),
             Cpf.Create("01234567890"), CreatedAt, UserStatus.Active);
         await InsertAsync(factory, user);
 
@@ -72,7 +72,7 @@ public sealed class PostgresPersistenceTests(PostgresFixture postgres)
     public async Task UpdateOfConcurrentlyDeletedUserReportsNotFound()
     {
         await using var factory = await ApiFactory.CreateAsync(postgres);
-        var user = User.Create(Guid.NewGuid(), "Sample Person", Email.Create("person@example.test"),
+        var user = User.Create("Sample Person", Email.Create("person@example.test"),
             Cpf.Create("01234567890"), CreatedAt, UserStatus.Active);
         await InsertAsync(factory, user);
 

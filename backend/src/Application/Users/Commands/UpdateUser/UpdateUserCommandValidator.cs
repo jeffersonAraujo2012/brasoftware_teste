@@ -11,7 +11,7 @@ public sealed class UpdateUserCommandValidator : AbstractValidator<UpdateUserCom
         RuleLevelCascadeMode = CascadeMode.Stop;
 
         RuleFor(x => x.Id)
-            .NotEmpty();
+            .GreaterThan(0);
 
         RuleFor(x => x.FullName)
             .NotEmpty()

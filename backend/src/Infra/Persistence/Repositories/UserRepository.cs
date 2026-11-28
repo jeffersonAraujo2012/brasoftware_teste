@@ -9,7 +9,7 @@ namespace Infra.Persistence.Repositories;
 
 internal sealed class UserRepository(UserManagementDbContext database) : IUserRepository
 {
-    public Task<User?> GetByIdAsync(Guid id, CancellationToken cancellationToken)
+    public Task<User?> GetByIdAsync(long id, CancellationToken cancellationToken)
         => database.Users.SingleOrDefaultAsync(user => user.Id == id, cancellationToken);
 
     public Task AddAsync(User user, CancellationToken cancellationToken)
@@ -27,7 +27,7 @@ internal sealed class UserRepository(UserManagementDbContext database) : IUserRe
         return SaveAsync(user.Id, cancellationToken);
     }
 
-    private async Task SaveAsync(Guid userId, CancellationToken cancellationToken)
+    private async Task SaveAsync(long userId, CancellationToken cancellationToken)
     {
         try
         {

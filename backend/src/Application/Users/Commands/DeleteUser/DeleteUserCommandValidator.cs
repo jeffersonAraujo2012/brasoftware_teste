@@ -7,6 +7,6 @@ public sealed class DeleteUserCommandValidator : AbstractValidator<DeleteUserCom
     public DeleteUserCommandValidator()
     {
         RuleFor(x => x.Id)
-            .NotEmpty();
+            .GreaterThan(0);
     }
 }

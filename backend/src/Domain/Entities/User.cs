@@ -4,7 +4,7 @@ using Domain.ValueObjects;
 
 namespace Domain.Entities;
 
-public sealed class User
+public sealed class User : Entity
 {
     public const int MaxFullNameLength = 150;
 
@@ -12,26 +12,20 @@ public sealed class User
     {
     }
 
-    public Guid Id { get; private set; }
     public string FullName { get; private set; } = string.Empty;
     public Email Email { get; private set; } = null!;
     public Cpf Cpf { get; private set; } = null!;
     public DateTime CreatedAt { get; private set; }
     public UserStatus Status { get; private set; }
 
-    public static User Create(Guid id, string fullName, Email email, Cpf cpf, DateTime createdAt, UserStatus status)
+    public static User Create(string fullName, Email email, Cpf cpf, DateTime createdAt, UserStatus status)
     {
-        if (id == Guid.Empty)
-        {
-            throw new DomainException("User ID must not be empty.");
-        }
-
         if (createdAt.Kind != DateTimeKind.Utc)
         {
             throw new DomainException("Creation date must be in UTC.");
         }
 
-        var user = new User { Id = id, CreatedAt = createdAt };
+        var user = new User { CreatedAt = createdAt };
         user.Update(fullName, email, cpf, status);
         return user;
     }

@@ -26,8 +26,8 @@ public sealed class CreateUserTests(PostgresFixture postgres)
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var user = await response.Content.ReadFromJsonAsync<JsonElement>();
-        var id = user.GetProperty("id").GetGuid();
-        Assert.NotEqual(Guid.Empty, id);
+        var id = user.GetProperty("id").GetInt64();
+        Assert.True(id > 0);
         Assert.Equal($"/api/users/{id}", response.Headers.Location?.OriginalString);
         Assert.Equal("Sample Person", user.GetProperty("fullName").GetString());
         Assert.Equal("person@example.test", user.GetProperty("email").GetString());
@@ -41,7 +41,7 @@ public sealed class CreateUserTests(PostgresFixture postgres)
     {
         await using var factory = await ApiFactory.CreateAsync(postgres);
         using var client = CreateTimedClient(factory);
-        var suppliedId = Guid.Parse("b4fd88cd-67aa-4ff7-9fa3-bf21cabc7cd7");
+        const long suppliedId = 999;
 
         using var response = await client.PostAsJsonAsync("/api/users", new
         {
@@ -55,7 +55,7 @@ public sealed class CreateUserTests(PostgresFixture postgres)
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var user = await response.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.NotEqual(suppliedId, user.GetProperty("id").GetGuid());
+        Assert.NotEqual(suppliedId, user.GetProperty("id").GetInt64());
         Assert.Equal("2026-01-01T10:00:00Z", user.GetProperty("createdAt").GetString());
         Assert.Equal("inactive", user.GetProperty("status").GetString());
     }

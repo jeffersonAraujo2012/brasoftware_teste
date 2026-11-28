@@ -9,7 +9,7 @@ namespace Infra.Persistence.ReadServices;
 
 internal sealed class UserReadService(UserManagementDbContext database) : IUserReadService
 {
-    public async Task<UserDto?> GetByIdAsync(Guid id, CancellationToken cancellationToken)
+    public async Task<UserDto?> GetByIdAsync(long id, CancellationToken cancellationToken)
     {
         var user = await database.Users.AsNoTracking().SingleOrDefaultAsync(user => user.Id == id, cancellationToken);
         return user is null ? null : UserDto.FromEntity(user);
