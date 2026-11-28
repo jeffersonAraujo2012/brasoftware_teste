@@ -18,4 +18,21 @@ Use inglês nos identificadores, comentários de código, configurações técni
 
 ## Commits e pull requests
 
-O histórico do Git começa com `first commit`. Use títulos curtos e descritivos, como `Documentar a configuração local`. Nos pull requests, resuma a mudança e informe as verificações executadas. Inclua o link da issue relacionada, se houver, e capturas de tela quando a mudança afetar a interface.
+Os títulos dos commits seguem o padrão [Conventional Commits](https://www.conventionalcommits.org/pt-br/): `<tipo>(<escopo opcional>): <descrição>`. Escreva a descrição e o corpo em português brasileiro, no imperativo e com inicial minúscula, como em `docs: documentar a configuração local`. Escolha o tipo pelo efeito da mudança.
+
+| Tipo | Quando usar |
+|---|---|
+| `feat` | Nova funcionalidade |
+| `fix` | Correção de bug |
+| `refactor` | Mudança de código que não altera o comportamento |
+| `test` | Inclusão ou ajuste de testes, sem mudar o código de produção |
+| `docs` | Somente documentação |
+| `style` | Formatação, sem mudança de lógica |
+| `perf` | Melhoria de desempenho |
+| `build` | Estrutura da solução, projetos e dependências |
+| `ci` | Pipelines de integração contínua |
+| `chore` | Manutenção que não se encaixa nos outros tipos |
+
+Use como escopo a camada afetada (`api`, `application`, `domain` ou `infra`). Omita o escopo quando a mudança atravessar várias camadas. Quando o título não bastar, explique no corpo o motivo da mudança e os efeitos que ela causa.
+
+Nos pull requests, resuma a mudança e informe as verificações executadas. Inclua o link da issue relacionada, se houver, e capturas de tela quando a mudança afetar a interface.
