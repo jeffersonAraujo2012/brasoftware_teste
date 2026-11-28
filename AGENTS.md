@@ -32,6 +32,33 @@ Os testes de unidade acompanham a leitura do método testado, de cima para baixo
 - **Bugs não viram regra.** Não escreva teste que confirme um comportamento errado, como um `NullReferenceException` no lugar de uma validação. Corrija o código e então teste o comportamento correto.
 - **Eficácia.** Ao criar os testes, quebre de propósito cada etapa do método e confirme que pelo menos um teste falha. Depois, restaure o código.
 
+### Testes de integração
+
+Os testes de integração acompanham o caminho de uma requisição pela API. O exemplo de referência está em `backend/tests/Api.IntegrationTests/Users/CreateUserTests.cs`.
+
+- **Uma pasta por controller.** Os testes das rotas de um controller ficam numa pasta com o nome dele, sem o sufixo `Controller`, e no namespace correspondente. Os testes do `UsersController` ficam em `Users/`, no namespace `Api.IntegrationTests.Users`.
+- **Um arquivo por rota.** Cada rota do controller tem a própria classe de teste, com o nome da ação seguido de `Tests`, para que fique fácil achar o que cada rota cobre. No `UsersController`, são estes arquivos:
+
+  | Rota | Arquivo |
+  |---|---|
+  | `POST /api/users` | `Users/CreateUserTests.cs` |
+  | `GET /api/users` | `Users/ListUsersTests.cs` |
+  | `GET /api/users/{id}` | `Users/GetUserTests.cs` |
+  | `PUT /api/users/{id}` | `Users/UpdateUserTests.cs` |
+  | `DELETE /api/users/{id}` | `Users/DeleteUserTests.cs` |
+
+  Um teste pertence à rota cujo comportamento ele verifica, mesmo que use outras rotas para preparar os dados (por exemplo, criar um usuário com `POST` antes de testar o `GET`). Testes que não dependem de uma rota ficam na raiz do projeto, em arquivos nomeados pelo assunto, como `HostingTests.cs` (OpenAPI e CORS) e `PostgresPersistenceTests.cs` (migrations e repositório). Helpers compartilhados ficam em `Fixtures/`.
+- **Ordem do fluxo da requisição.** Dentro de cada arquivo, os testes seguem as etapas na ordem em que a requisição passa por elas, e cada etapa reúne os testes que ela pode barrar ou alterar:
+  1. **Binding**: leitura da rota, da query string e do corpo JSON para o request. Falhas saem como 400 antes do controller.
+  2. **Controller**: montagem do command ou da query enviados ao MediatR.
+  3. **Pipeline do MediatR**: `LoggingBehavior` e `ValidationBehavior`, com o validator do command ou da query. Falhas saem como 400 pelo `ApiExceptionHandler`.
+  4. **Handler**: regras de aplicação e de domínio, como relógio, normalização e usuário inexistente (404).
+  5. **Repositório e banco**: gravação ou leitura no PostgreSQL, incluindo índices únicos (409) e concorrência.
+  6. **Resposta**: status HTTP, cabeçalhos como `Location` e corpo devolvido pelo controller.
+
+  Etapas sem efeito observável pela rota, como o `LoggingBehavior`, podem ficar sem teste no arquivo da rota, desde que tenham testes de unidade.
+- **Comentários de etapa são mantidos.** Marque o início de cada etapa com comentários `// REVIEW:` que digam qual parte do fluxo os testes seguintes cobrem, como `// REVIEW: 1. Binding: route {id} -> long.`. Ao contrário dos testes de unidade, nos testes de integração esses comentários **são commitados**, porque o fluxo atravessa várias camadas e não fica evidente só pelo nome dos testes. A regra de remoção antes do commit vale apenas para os testes de unidade.
+
 ## Commits e pull requests
 
 Os títulos dos commits seguem o padrão [Conventional Commits](https://www.conventionalcommits.org/pt-br/): `<tipo>(<escopo opcional>): <descrição>`. Escreva a descrição e o corpo em português brasileiro, no imperativo e com inicial minúscula, como em `docs: documentar a configuração local`. Escolha o tipo pelo efeito da mudança.
