@@ -7,8 +7,9 @@ using Domain.Enums;
 using Domain.ValueObjects;
 using Infra.Persistence;
 using Microsoft.Extensions.DependencyInjection;
+using static Api.IntegrationTests.Fixtures.UsersApi;
 
-namespace Api.IntegrationTests;
+namespace Api.IntegrationTests.Users;
 
 [Collection("PostgreSQL")]
 public sealed class ListUsersTests(PostgresFixture postgres)
@@ -21,6 +22,24 @@ public sealed class ListUsersTests(PostgresFixture postgres)
         new(2, "Alex Brown", "b@example.test", "01234567890", 3, UserStatus.Active),
         new(1, "Taylor Young", "z@example.test", "12345678909", 2, UserStatus.Inactive)
     ];
+
+    // REVIEW: 1. Binding: query string -> ListUsersRequest, which fills omitted parameters with the defaults.
+    // REVIEW:    Failures stop here: [ApiController] -> FromModelState -> 400.
+
+    [Theory]
+    [InlineData("page=abc", "page")]
+    [InlineData("page=", "page")]
+    [InlineData("pageSize=abc", "pageSize")]
+    public async Task NonNumericPagingReturns400(string query, string field)
+    {
+        await using var factory = await ApiFactory.CreateAsync(postgres);
+        using var client = factory.CreateClient();
+
+        using var response = await client.GetAsync($"/api/users?{query}");
+
+        var problem = await ReadProblemAsync(response, HttpStatusCode.BadRequest);
+        AssertSingleError(problem, field, "The value is invalid.");
+    }
 
     [Fact]
     public async Task DefaultsReturnPageOneWithNewestFirst()
@@ -43,20 +62,29 @@ public sealed class ListUsersTests(PostgresFixture postgres)
         Assert.Equal(expectedEmails, ListedEmails(page));
     }
 
-    [Fact]
-    public async Task ChangingPageSizeReturnsOnlyTheRequestedPage()
+    // REVIEW: 2. UsersController.List builds the ListUsersQuery and sends it through MediatR.
+    // REVIEW: 3. MediatR pipeline: ValidationBehavior (ListUsersQueryValidator). Failures -> ApiExceptionHandler -> 400.
+
+    [Theory]
+    [InlineData("page=0", "page", "'Page' must be greater than or equal to '1'.")]
+    [InlineData("pageSize=0", "pageSize", "'Page Size' must be between 1 and 100. You entered 0.")]
+    [InlineData("pageSize=101", "pageSize", "'Page Size' must be between 1 and 100. You entered 101.")]
+    [InlineData("sortBy=", "sortBy", "'Sort By' must not be empty.")]
+    [InlineData("sortBy=id", "sortBy", "Sort field must be fullName, email, cpf, createdAt, or status.")]
+    [InlineData("sortDirection=", "sortDirection", "'Sort Direction' must not be empty.")]
+    [InlineData("sortDirection=up", "sortDirection", "Sort direction must be asc or desc.")]
+    public async Task InvalidListParametersReturn400(string query, string field, string message)
     {
-        await using var factory = await CreateSeededFactoryAsync();
+        await using var factory = await ApiFactory.CreateAsync(postgres);
         using var client = factory.CreateClient();
 
-        var page = await ReadPageAsync(client, "?page=2&pageSize=3");
+        using var response = await client.GetAsync($"/api/users?{query}");
 
-        AssertMetadata(page, pageNumber: 2, pageSize: 3, totalItems: 4, totalPages: 2);
-
-        // Default order is b@, z@, m@, a@; page 2 of size 3 holds only the fourth user.
-        string[] expectedEmails = ["a@example.test"];
-        Assert.Equal(expectedEmails, ListedEmails(page));
+        var problem = await ReadProblemAsync(response, HttpStatusCode.BadRequest);
+        AssertSingleError(problem, field, message);
     }
+
+    // REVIEW: 4. ListUsersQueryHandler: computes totalPages from totalItems and the page size.
 
     [Fact]
     public async Task EmptyListReturnsZeroPages()
@@ -70,17 +98,8 @@ public sealed class ListUsersTests(PostgresFixture postgres)
         Assert.Empty(ListedEmails(page));
     }
 
-    [Fact]
-    public async Task FarPageReturnsEmptyItemsWithTotals()
-    {
-        await using var factory = await CreateSeededFactoryAsync();
-        using var client = factory.CreateClient();
-
-        var page = await ReadPageAsync(client, "?page=2147483647&pageSize=100");
-
-        AssertMetadata(page, pageNumber: int.MaxValue, pageSize: 100, totalItems: 4, totalPages: 1);
-        Assert.Empty(ListedEmails(page));
-    }
+    // REVIEW: 5. UserReadService -> PostgreSQL: sorts by the requested field, breaks ties by id ascending,
+    // REVIEW:    and skips to the requested page.
 
     // Ties on the sorted field always fall back to insertion order: z@, b@, a@, m@.
     public static TheoryData<string, string, string[]> SortCases => new()
@@ -130,43 +149,35 @@ public sealed class ListUsersTests(PostgresFixture postgres)
         Assert.Equal("a@example.test", Assert.Single(ListedEmails(second)));
     }
 
-    [Theory]
-    [InlineData("page=0", "page")]
-    [InlineData("page=abc", "page")]
-    [InlineData("page=", "page")]
-    [InlineData("pageSize=0", "pageSize")]
-    [InlineData("pageSize=101", "pageSize")]
-    [InlineData("sortBy=id", "sortBy")]
-    [InlineData("sortBy=", "sortBy")]
-    [InlineData("sortDirection=up", "sortDirection")]
-    public async Task InvalidListParametersReturn400(string query, string field)
+    [Fact]
+    public async Task ChangingPageSizeReturnsOnlyTheRequestedPage()
     {
-        await using var factory = await ApiFactory.CreateAsync(postgres);
+        await using var factory = await CreateSeededFactoryAsync();
         using var client = factory.CreateClient();
 
-        using var response = await client.GetAsync($"/api/users?{query}");
+        var page = await ReadPageAsync(client, "?page=2&pageSize=3");
 
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.ToString());
-        var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.True(problem.GetProperty("errors").TryGetProperty(field, out _));
+        AssertMetadata(page, pageNumber: 2, pageSize: 3, totalItems: 4, totalPages: 2);
+
+        // Default order is b@, z@, m@, a@; page 2 of size 3 holds only the fourth user.
+        string[] expectedEmails = ["a@example.test"];
+        Assert.Equal(expectedEmails, ListedEmails(page));
     }
 
     [Fact]
-    public async Task OpenApiDocumentsListQueryParameters()
+    public async Task FarPageReturnsEmptyItemsWithTotals()
     {
-        await using var factory = await ApiFactory.CreateAsync(postgres);
+        await using var factory = await CreateSeededFactoryAsync();
         using var client = factory.CreateClient();
 
-        var document = await client.GetFromJsonAsync<JsonElement>("/openapi/v1.json");
-        var users = document.GetProperty("paths").GetProperty("/api/users");
-        Assert.True(users.TryGetProperty("get", out var operation));
-        var parameters = operation.GetProperty("parameters").EnumerateArray().ToDictionary(
-            parameter => parameter.GetProperty("name").GetString()!);
+        var page = await ReadPageAsync(client, "?page=2147483647&pageSize=100");
 
-        Assert.Equal(new[] { "page", "pageSize", "sortBy", "sortDirection" }, parameters.Keys.Order());
-        Assert.Contains("1 to 100", parameters["pageSize"].GetProperty("description").GetString());
+        AssertMetadata(page, pageNumber: int.MaxValue, pageSize: 100, totalItems: 4, totalPages: 1);
+        Assert.Empty(ListedEmails(page));
     }
+
+    // REVIEW: 6. Back in UsersController.List: 200 OK with ListUsersResponse. Every test above checks the
+    // REVIEW:    response metadata (AssertMetadata) and items (ListedEmails), so this step has no test of its own.
 
     private async Task<ApiFactory> CreateSeededFactoryAsync()
     {

@@ -37,6 +37,23 @@ public sealed class HostingTests
             status.GetProperty("enum").EnumerateArray().Select(value => value.GetString()));
     }
 
+    [Fact]
+    public async Task OpenApiDocumentsListQueryParameters()
+    {
+        using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(
+            builder => builder.UseEnvironment("Development"));
+        using var client = factory.CreateClient();
+
+        var document = await client.GetFromJsonAsync<JsonElement>("/openapi/v1.json");
+        var users = document.GetProperty("paths").GetProperty("/api/users");
+        Assert.True(users.TryGetProperty("get", out var operation));
+        var parameters = operation.GetProperty("parameters").EnumerateArray().ToDictionary(
+            parameter => parameter.GetProperty("name").GetString()!);
+
+        Assert.Equal(new[] { "page", "pageSize", "sortBy", "sortDirection" }, parameters.Keys.Order());
+        Assert.Contains("1 to 100", parameters["pageSize"].GetProperty("description").GetString());
+    }
+
     [Theory]
     [InlineData("http://localhost:5173", true)]
     [InlineData("http://localhost:8080", false)]

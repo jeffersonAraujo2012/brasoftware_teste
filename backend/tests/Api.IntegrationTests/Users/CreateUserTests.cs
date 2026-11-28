@@ -4,37 +4,76 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using Api.IntegrationTests.Fixtures;
+using Domain.Enums;
 using Domain.ValueObjects;
 using Infra.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace Api.IntegrationTests;
+namespace Api.IntegrationTests.Users;
 
 [Collection("PostgreSQL")]
 public sealed class CreateUserTests(PostgresFixture postgres)
 {
     private static readonly DateTimeOffset CreatedAt = new(2026, 1, 1, 10, 0, 0, TimeSpan.Zero);
 
-    [Fact]
-    public async Task CreateReturns201LocationAndNormalizedUser()
+    // REVIEW: 1. Model binding: JSON body -> CreateUserRequest (System.Text.Json + UserStatusJsonConverter).
+    // REVIEW:    Failures stop here: [ApiController] -> ApiProblemDetails.FromModelState -> 400.
+
+    [Theory]
+    [InlineData("{")]
+    [InlineData("{\"fullName\":")]
+    [InlineData("{\"fullName\":\"Sample Person\",")]
+    public async Task MalformedJsonReturnsOnlyBodyError(string json)
     {
         await using var factory = await ApiFactory.CreateAsync(postgres);
-        using var client = CreateTimedClient(factory);
+        using var client = factory.CreateClient();
+
+        using var response = await PostRawJsonAsync(client, json);
+
+        var errors = await ReadValidationErrorsAsync(response);
+        AssertSingleError(errors, "body", "The request body is not valid JSON.");
+    }
+
+    [Fact]
+    public async Task WrongJsonTypeReturnsGenericFieldErrorWithoutSerializerDetails()
+    {
+        await using var factory = await ApiFactory.CreateAsync(postgres);
+        using var client = factory.CreateClient();
+
+        using var response = await PostRawJsonAsync(client, "{\"fullName\":123}");
+
+        var errors = await ReadValidationErrorsAsync(response);
+        AssertSingleError(errors, "fullName", "The value is invalid.");
+    }
+
+    [Theory]
+    [InlineData("{\"status\":42}")]
+    [InlineData("{\"status\":\"ACTIVE\"}")]
+    [InlineData("{\"status\":\"pending\"}")]
+    public async Task InvalidStatusReturnsOnlyStatusErrorWithContractMessage(string json)
+    {
+        await using var factory = await ApiFactory.CreateAsync(postgres);
+        using var client = factory.CreateClient();
+
+        using var response = await PostRawJsonAsync(client, json);
+
+        var errors = await ReadValidationErrorsAsync(response);
+        AssertSingleError(errors, "status", "Status must be active or inactive.");
+    }
+
+    [Fact]
+    public async Task OmittedStatusDefaultsToActive()
+    {
+        await using var factory = await ApiFactory.CreateAsync(postgres);
+        using var client = factory.CreateClient();
 
         using var response = await client.PostAsJsonAsync("/api/users",
-            new { fullName = " Sample Person ", email = " PERSON@EXAMPLE.TEST ", cpf = "012.345.678-90" });
+            new { fullName = "Sample Person", email = "person@example.test", cpf = "01234567890" });
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var user = await response.Content.ReadFromJsonAsync<JsonElement>();
-        var id = user.GetProperty("id").GetInt64();
-        Assert.True(id > 0);
-        Assert.Equal($"/api/users/{id}", response.Headers.Location?.OriginalString);
-        Assert.Equal("Sample Person", user.GetProperty("fullName").GetString());
-        Assert.Equal("person@example.test", user.GetProperty("email").GetString());
-        Assert.Equal("01234567890", user.GetProperty("cpf").GetString());
         Assert.Equal("active", user.GetProperty("status").GetString());
-        Assert.Equal("2026-01-01T10:00:00Z", user.GetProperty("createdAt").GetString());
     }
 
     [Fact]
@@ -60,6 +99,10 @@ public sealed class CreateUserTests(PostgresFixture postgres)
         Assert.Equal("2026-01-01T10:00:00Z", user.GetProperty("createdAt").GetString());
         Assert.Equal("inactive", user.GetProperty("status").GetString());
     }
+
+    // REVIEW: 2. UsersController.Create builds the CreateUserCommand and sends it through MediatR.
+    // REVIEW: 3. MediatR pipeline: LoggingBehavior -> ValidationBehavior (CreateUserCommandValidator).
+    // REVIEW:    Failures stop here: ValidationException -> ApiExceptionHandler -> 400.
 
     [Fact]
     public async Task InvalidCreateReturnsFieldErrors()
@@ -98,47 +141,58 @@ public sealed class CreateUserTests(PostgresFixture postgres)
         }
     }
 
-    [Theory]
-    [InlineData("{")]
-    [InlineData("{\"fullName\":")]
-    [InlineData("{\"fullName\":\"Sample Person\",")]
-    public async Task MalformedJsonReturnsOnlyBodyError(string json)
+    // REVIEW: 4. CreateUserCommandHandler: reads the clock (TimeProvider) and builds the user with User.Create,
+    // REVIEW:    which normalizes the name, Email and Cpf.
+    // REVIEW: 5. UserRepository.AddAsync -> PostgreSQL saves the user and generates the identity id.
+
+    [Fact]
+    public async Task PersistsTheNormalizedUserWithTheServerClock()
     {
         await using var factory = await ApiFactory.CreateAsync(postgres);
-        using var client = factory.CreateClient();
+        using var client = CreateTimedClient(factory);
 
-        using var response = await PostRawJsonAsync(client, json);
+        using var response = await client.PostAsJsonAsync("/api/users", new
+        {
+            fullName = " Sample Person ",
+            email = " PERSON@EXAMPLE.TEST ",
+            cpf = "012.345.678-90",
+            status = "inactive"
+        });
 
-        var errors = await ReadValidationErrorsAsync(response);
-        AssertSingleError(errors, "body", "The request body is not valid JSON.");
-    }
-
-    [Theory]
-    [InlineData("{\"status\":42}")]
-    [InlineData("{\"status\":\"ACTIVE\"}")]
-    [InlineData("{\"status\":\"pending\"}")]
-    public async Task InvalidStatusReturnsOnlyStatusErrorWithContractMessage(string json)
-    {
-        await using var factory = await ApiFactory.CreateAsync(postgres);
-        using var client = factory.CreateClient();
-
-        using var response = await PostRawJsonAsync(client, json);
-
-        var errors = await ReadValidationErrorsAsync(response);
-        AssertSingleError(errors, "status", "Status must be active or inactive.");
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var id = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetInt64();
+        await using var scope = factory.Services.CreateAsyncScope();
+        var database = scope.ServiceProvider.GetRequiredService<UserManagementDbContext>();
+        var stored = await database.Users.AsNoTracking().SingleAsync(user => user.Id == id);
+        Assert.Equal("Sample Person", stored.FullName);
+        Assert.Equal("person@example.test", stored.Email.Value);
+        Assert.Equal("01234567890", stored.Cpf.Value);
+        Assert.Equal(UserStatus.Inactive, stored.Status);
+        Assert.Equal(CreatedAt.UtcDateTime, stored.CreatedAt);
     }
 
     [Fact]
-    public async Task WrongJsonTypeReturnsGenericFieldErrorWithoutSerializerDetails()
+    public async Task CreatedTimestampMatchesTheValueReadFromPostgres()
     {
         await using var factory = await ApiFactory.CreateAsync(postgres);
-        using var client = factory.CreateClient();
+        // PostgreSQL keeps microseconds; the handler drops the extra 100-nanosecond tick before saving.
+        var clock = new FixedTimeProvider(CreatedAt.AddTicks(1_234_569));
+        await using var timedFactory = factory.WithWebHostBuilder(builder => builder.ConfigureServices(
+            services => services.AddSingleton<TimeProvider>(clock)));
+        using var client = timedFactory.CreateClient();
 
-        using var response = await PostRawJsonAsync(client, "{\"fullName\":123}");
+        using var created = await client.PostAsJsonAsync("/api/users",
+            new { fullName = "Sample Person", email = "person@example.test", cpf = "01234567890" });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var createdUser = await created.Content.ReadFromJsonAsync<JsonElement>();
+        using var reloaded = await client.GetAsync(created.Headers.Location);
+        var persistedUser = await reloaded.Content.ReadFromJsonAsync<JsonElement>();
 
-        var errors = await ReadValidationErrorsAsync(response);
-        AssertSingleError(errors, "fullName", "The value is invalid.");
+        Assert.Equal("2026-01-01T10:00:00.123456Z", persistedUser.GetProperty("createdAt").GetString());
+        Assert.Equal(persistedUser.GetProperty("createdAt").GetString(), createdUser.GetProperty("createdAt").GetString());
     }
+
+    // REVIEW:    Unique index violations stop here: UserConflictException -> ApiExceptionHandler -> 409.
 
     [Theory]
     [InlineData("PERSON@EXAMPLE.TEST", "12345678909", "email")]
@@ -147,6 +201,7 @@ public sealed class CreateUserTests(PostgresFixture postgres)
     {
         await using var factory = await ApiFactory.CreateAsync(postgres);
         using var client = factory.CreateClient();
+
         using var created = await client.PostAsJsonAsync("/api/users",
             new { fullName = "Sample Person", email = "person@example.test", cpf = "01234567890" });
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
@@ -200,6 +255,29 @@ public sealed class CreateUserTests(PostgresFixture postgres)
         await using var scope = factory.Services.CreateAsyncScope();
         var database = scope.ServiceProvider.GetRequiredService<UserManagementDbContext>();
         Assert.Equal(1, await database.Users.CountAsync(user => user.Email == storedEmail));
+    }
+
+    // REVIEW: 6. Back in UsersController.Create: 201 Created with Location and the UserResponse body.
+
+    [Fact]
+    public async Task CreateReturns201LocationAndNormalizedUser()
+    {
+        await using var factory = await ApiFactory.CreateAsync(postgres);
+        using var client = CreateTimedClient(factory);
+
+        using var response = await client.PostAsJsonAsync("/api/users",
+            new { fullName = " Sample Person ", email = " PERSON@EXAMPLE.TEST ", cpf = "012.345.678-90" });
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var user = await response.Content.ReadFromJsonAsync<JsonElement>();
+        var id = user.GetProperty("id").GetInt64();
+        Assert.True(id > 0);
+        Assert.Equal($"/api/users/{id}", response.Headers.Location?.OriginalString);
+        Assert.Equal("Sample Person", user.GetProperty("fullName").GetString());
+        Assert.Equal("person@example.test", user.GetProperty("email").GetString());
+        Assert.Equal("01234567890", user.GetProperty("cpf").GetString());
+        Assert.Equal("active", user.GetProperty("status").GetString());
+        Assert.Equal("2026-01-01T10:00:00Z", user.GetProperty("createdAt").GetString());
     }
 
     private static HttpClient CreateTimedClient(ApiFactory factory) =>
