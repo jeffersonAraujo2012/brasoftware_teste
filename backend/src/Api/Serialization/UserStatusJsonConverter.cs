@@ -25,7 +25,7 @@ internal sealed class UserStatusJsonConverter : JsonConverter<UserStatus>
             }
         }
 
-        throw new JsonException("Status must be active or inactive.");
+        throw new InvalidContractValueException("Status must be active or inactive.");
     }
 
     public override void Write(Utf8JsonWriter writer, UserStatus value, JsonSerializerOptions options)

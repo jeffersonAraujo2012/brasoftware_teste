@@ -8,6 +8,10 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddApplication(this IServiceCollection services)
     {
+        // Keep FluentValidation's built-in messages in English, like the rest of the API contract,
+        // instead of translating them to the server's culture.
+        ValidatorOptions.Global.LanguageManager.Enabled = false;
+
         var assembly = typeof(DependencyInjection).Assembly;
         services.AddMediatR(options =>
         {

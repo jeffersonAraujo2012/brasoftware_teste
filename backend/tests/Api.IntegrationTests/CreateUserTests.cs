@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text;
@@ -75,21 +76,68 @@ public sealed class CreateUserTests(PostgresFixture postgres)
         Assert.True(errors.TryGetProperty("status", out _));
     }
 
-    [Theory]
-    [InlineData("{", "body")]
-    [InlineData("{\"status\":42}", "status")]
-    [InlineData("{\"status\":\"ACTIVE\"}", "status")]
-    [InlineData("{\"status\":\"pending\"}", "status")]
-    public async Task MalformedJsonReturnsProblemDetails(string json, string field)
+    [Fact]
+    public async Task BuiltInValidationMessagesStayInEnglishRegardlessOfServerCulture()
     {
         await using var factory = await ApiFactory.CreateAsync(postgres);
         using var client = factory.CreateClient();
-        using var content = new StringContent(json, Encoding.UTF8, "application/json");
+        var originalCulture = CultureInfo.CurrentUICulture;
+        // The in-memory server runs on this execution context, so it sees this culture while handling the request.
+        CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("pt-BR");
+        try
+        {
+            using var response = await client.PostAsJsonAsync("/api/users",
+                new { fullName = "", email = "person@example.test", cpf = "01234567890" });
 
-        using var response = await client.PostAsync("/api/users", content);
+            var errors = await ReadValidationErrorsAsync(response);
+            AssertSingleError(errors, "fullName", "'Full Name' must not be empty.");
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = originalCulture;
+        }
+    }
+
+    [Theory]
+    [InlineData("{")]
+    [InlineData("{\"fullName\":")]
+    [InlineData("{\"fullName\":\"Sample Person\",")]
+    public async Task MalformedJsonReturnsOnlyBodyError(string json)
+    {
+        await using var factory = await ApiFactory.CreateAsync(postgres);
+        using var client = factory.CreateClient();
+
+        using var response = await PostRawJsonAsync(client, json);
 
         var errors = await ReadValidationErrorsAsync(response);
-        Assert.True(errors.TryGetProperty(field, out _));
+        AssertSingleError(errors, "body", "The request body is not valid JSON.");
+    }
+
+    [Theory]
+    [InlineData("{\"status\":42}")]
+    [InlineData("{\"status\":\"ACTIVE\"}")]
+    [InlineData("{\"status\":\"pending\"}")]
+    public async Task InvalidStatusReturnsOnlyStatusErrorWithContractMessage(string json)
+    {
+        await using var factory = await ApiFactory.CreateAsync(postgres);
+        using var client = factory.CreateClient();
+
+        using var response = await PostRawJsonAsync(client, json);
+
+        var errors = await ReadValidationErrorsAsync(response);
+        AssertSingleError(errors, "status", "Status must be active or inactive.");
+    }
+
+    [Fact]
+    public async Task WrongJsonTypeReturnsGenericFieldErrorWithoutSerializerDetails()
+    {
+        await using var factory = await ApiFactory.CreateAsync(postgres);
+        using var client = factory.CreateClient();
+
+        using var response = await PostRawJsonAsync(client, "{\"fullName\":123}");
+
+        var errors = await ReadValidationErrorsAsync(response);
+        AssertSingleError(errors, "fullName", "The value is invalid.");
     }
 
     [Theory]
@@ -135,19 +183,32 @@ public sealed class CreateUserTests(PostgresFixture postgres)
         factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
             services.AddSingleton<TimeProvider>(new FixedTimeProvider(CreatedAt)))).CreateClient();
 
+    private static async Task<HttpResponseMessage> PostRawJsonAsync(HttpClient client, string json)
+    {
+        using var content = new StringContent(json, Encoding.UTF8, "application/json");
+        return await client.PostAsync("/api/users", content);
+    }
+
     private static async Task<JsonElement> ReadValidationErrorsAsync(HttpResponseMessage response)
     {
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.ToString());
         var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
         Assert.False(string.IsNullOrWhiteSpace(problem.GetProperty("traceId").GetString()));
         return problem.GetProperty("errors");
     }
 
+    private static void AssertSingleError(JsonElement errors, string field, string message)
+    {
+        var error = Assert.Single(errors.EnumerateObject());
+        Assert.Equal(field, error.Name);
+        Assert.Equal(message, Assert.Single(error.Value.EnumerateArray()).GetString());
+    }
+
     private static async Task AssertConflictAsync(HttpResponseMessage response, string field)
     {
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
-        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.ToString());
         var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal(field, problem.GetProperty("field").GetString());
     }

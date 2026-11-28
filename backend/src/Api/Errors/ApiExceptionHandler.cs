@@ -37,9 +37,7 @@ internal sealed class ApiExceptionHandler(ILogger<ApiExceptionHandler> logger) :
                 break;
         }
 
-        context.Response.StatusCode = problem.Status!.Value;
-        await context.Response.WriteAsJsonAsync(problem, problem.GetType(), options: null,
-            contentType: ApiProblemDetails.MediaType, cancellationToken: cancellationToken);
+        await ApiProblemDetails.WriteAsync(context, problem, cancellationToken);
         return true;
     }
 }

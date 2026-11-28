@@ -8,7 +8,13 @@ var builder = WebApplication.CreateBuilder(args);
 
 const string FrontendPolicy = "Frontend";
 builder.Services.AddControllers()
-    .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new UserStatusJsonConverter()))
+    .AddJsonOptions(options =>
+    {
+        options.JsonSerializerOptions.Converters.Add(new UserStatusJsonConverter());
+        // Keep the original JsonException in ModelState instead of copying its message as client-safe text.
+        // ApiProblemDetails.FromModelState classifies the failure by exception type.
+        options.AllowInputFormatterExceptionMessages = false;
+    })
     .ConfigureApiBehaviorOptions(
         options => options.InvalidModelStateResponseFactory = ApiProblemDetails.FromModelState);
 builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = context =>
