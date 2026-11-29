@@ -96,7 +96,10 @@ export function UserForm({
       </Field>
 
       <Field label="Status" id={fieldId("status")} error={fieldErrors.status}>
+        {/* After each submit React resets the form, and a <select> resets to the option of its first render.
+            The key remounts it whenever the submitted status changes, so a rejected submit keeps the choice. */}
         <select
+          key={values.status}
           id={fieldId("status")}
           name="status"
           defaultValue={values.status}
