@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useActionState, useEffect, useId } from "react";
 import { buttonStyles } from "@/shared/components/button-styles";
+import { CpfInput } from "@/shared/components/cpf-input";
 import type { UserFormState } from "./user-form.state";
 import { USER_STATUSES, type UserField } from "../user.types";
 import { STATUS_LABELS } from "../status-labels";
@@ -82,21 +83,23 @@ export function UserForm({
         />
       </Field>
 
-      <Field label="CPF" id={fieldId("cpf")} error={fieldErrors.cpf} hint="Com ou sem pontuação: 000.000.000-00">
-        <input
+      <Field label="CPF" id={fieldId("cpf")} error={fieldErrors.cpf} hint="Digite só os números; a pontuação é preenchida sozinha.">
+        <CpfInput
           id={fieldId("cpf")}
           name="cpf"
           defaultValue={values.cpf}
           required
-          inputMode="numeric"
-          maxLength={14}
+          placeholder="000.000.000-00"
           {...describedBy(fieldId("cpf"), fieldErrors.cpf)}
           className={inputClass(fieldErrors.cpf)}
         />
       </Field>
 
       <Field label="Status" id={fieldId("status")} error={fieldErrors.status}>
+        {/* After each submit React resets the form, and a <select> resets to the option of its first render.
+            The key remounts it whenever the submitted status changes, so a rejected submit keeps the choice. */}
         <select
+          key={values.status}
           id={fieldId("status")}
           name="status"
           defaultValue={values.status}

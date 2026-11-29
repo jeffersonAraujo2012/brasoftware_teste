@@ -14,21 +14,21 @@ O navegador nunca chama a API diretamente. As páginas buscam os dados no servid
 
 O código segue uma organização por funcionalidade: as rotas em `src/app` só montam as telas, cada assunto tem sua pasta em `src/features`, e o que serve a mais de um assunto fica em `src/shared`.
 
-- `src/app` contém as rotas do App Router: `/users` (lista e cadastro, que abre num modal), `/users/[id]` (detalhes e exclusão) e `/users/[id]/edit` (edição), além do layout, da página 404 e da página de erro.
+- `src/app` contém as rotas do App Router: `/users` (lista, com cadastro e edição em modais) e `/users/[id]` (detalhes, com edição em modal e exclusão), além do layout, da página 404 e da página de erro.
 - `src/features/users` contém tudo o que é específico de usuários, com uma pasta por caso de uso. Cada pasta reúne a chamada à API (`*.api.ts`, só no servidor), a Server Action (`*.action.ts`) e os componentes daquele caso de uso.
   - `index.ts` é o contrato público da feature: é o único arquivo que pode ser importado de fora dela.
   - `list-users/` é a lista paginada e ordenável: a seção da página, a tabela, a paginação, os parâmetros da URL e os tipos da listagem.
-  - `get-user/` é a página de detalhes.
+  - `get-user/` é a página de detalhes e a leitura de um usuário por id.
   - `create-user/` é o cadastro, que abre num modal.
-  - `update-user/` é a página de edição.
+  - `update-user/` é a edição, num modal aberto em cada linha da lista e no cabeçalho dos detalhes.
   - `delete-user/` é o botão de exclusão.
-  - `shared/` tem o que mais de um caso de uso usa: os tipos do contrato (`user.types.ts`), o endereço do recurso e a leitura por id (`user.api.ts`), o selo e os rótulos do status e, em `user-form/`, o formulário usado no cadastro e na edição, com o schema Zod e o estado. O schema repete as regras básicas da API para responder antes da requisição. A API continua sendo a fonte da verdade.
-- `src/shared` contém o que não pertence a uma feature: o cliente HTTP da API (`api/`), componentes visuais comuns (`components/`), o tipo genérico de lista paginada (`types/`) e as funções de CPF e de data (`utils/`).
+  - `shared/` tem o que mais de um caso de uso usa: os tipos do contrato (`user.types.ts`), o endereço do recurso na API (`user.api.ts`), o selo e os rótulos do status e, em `user-form/`, o formulário usado no cadastro e na edição, com o schema Zod e o estado. O schema repete as regras básicas da API para responder antes da requisição. A API continua sendo a fonte da verdade.
+- `src/shared` contém o que não pertence a uma feature: o cliente HTTP da API (`api/`), componentes visuais comuns (`components/`, como o modal de formulário e o campo de CPF com máscara), o tipo genérico de lista paginada (`types/`) e as funções de CPF e de data (`utils/`).
 
 Os arquivos levam um sufixo com o papel deles quando isso evita nomes repetidos, como `user-form.schema.ts` ao lado do componente `user-form.tsx`. O ESLint garante duas regras de importação:
 
 - de fora da feature, importe sempre por `@/features/users`, nunca por um arquivo interno, como `@/features/users/list-users/user-table`;
-- um caso de uso importa só os próprios arquivos e os de `shared/`, nunca os de outro caso de uso. Quando uma tela junta casos de uso, a rota em `src/app` faz a composição. Por exemplo, `/users` passa o modal de cadastro para o estado vazio da lista, e `/users/[id]` passa o botão de exclusão para os detalhes.
+- um caso de uso importa só os próprios arquivos e os de `shared/`, nunca os de outro caso de uso. Quando uma tela junta casos de uso, a rota em `src/app` faz a composição. Por exemplo, `/users` passa o modal de cadastro para o estado vazio da lista e o modal de edição para cada linha da tabela, e `/users/[id]` passa os botões de edição e de exclusão para os detalhes.
 
 ## Executar localmente
 

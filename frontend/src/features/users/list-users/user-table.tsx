@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { formatCpf } from "@/shared/utils/cpf";
 import { formatDateTime } from "@/shared/utils/format-date";
 import type { User } from "../shared/user.types";
@@ -17,9 +18,11 @@ const COLUMNS: { field: UserSortField; label: string }[] = [
 type UserTableProps = {
   users: User[];
   params: ListUsersParams;
+  // Extra actions for each row, after "Ver", such as editing the user. The page decides what they are.
+  rowActions?: (user: User) => ReactNode;
 };
 
-export function UserTable({ users, params }: UserTableProps) {
+export function UserTable({ users, params, rowActions }: UserTableProps) {
   return (
     <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
       <table className="min-w-full divide-y divide-slate-200 text-sm">
@@ -49,9 +52,7 @@ export function UserTable({ users, params }: UserTableProps) {
                 <Link href={`/users/${user.id}`} className="font-medium text-indigo-600 hover:text-indigo-500">
                   Ver
                 </Link>
-                <Link href={`/users/${user.id}/edit`} className="ml-4 font-medium text-indigo-600 hover:text-indigo-500">
-                  Editar
-                </Link>
+                {rowActions && <span className="ml-4">{rowActions(user)}</span>}
               </td>
             </tr>
           ))}

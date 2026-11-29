@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import type { User } from "../shared/user.types";
 import { listUsers } from "./list-users.api";
 import { DEFAULT_LIST_PARAMS, listHref, parseListParams } from "./list-params";
 import { UserPagination } from "./user-pagination";
@@ -9,10 +10,12 @@ type UserListSectionProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
   // Shown when there are no users yet, e.g. a way to create the first one. The page decides what it is.
   emptyAction?: ReactNode;
+  // Extra actions for each row of the table, such as editing the user.
+  rowActions?: (user: User) => ReactNode;
 };
 
 // Reads the query string and the API at request time, so the page renders it inside <Suspense>.
-export async function UserListSection({ searchParams, emptyAction }: UserListSectionProps) {
+export async function UserListSection({ searchParams, emptyAction, rowActions }: UserListSectionProps) {
   const params = parseListParams(await searchParams);
   const page = await listUsers(params);
 
@@ -41,7 +44,7 @@ export async function UserListSection({ searchParams, emptyAction }: UserListSec
 
   return (
     <>
-      <UserTable users={page.items} params={params} />
+      <UserTable users={page.items} params={params} rowActions={rowActions} />
       <UserPagination page={page} params={params} />
     </>
   );

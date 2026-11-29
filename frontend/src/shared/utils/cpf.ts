@@ -24,6 +24,13 @@ export function formatCpf(value: string): string {
   return digits.length === CPF_LENGTH ? digits.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, "$1.$2.$3-$4") : value;
 }
 
+// Keeps only the digits, up to 11, and adds the punctuation as they are typed: 123.4, 123.456.7, 123.456.789-0.
+export function maskCpf(value: string): string {
+  const digits = cpfDigits(value).slice(0, CPF_LENGTH);
+  const groups = [digits.slice(0, 3), digits.slice(3, 6), digits.slice(6, 9)].filter(Boolean).join(".");
+  return digits.length > 9 ? `${groups}-${digits.slice(9)}` : groups;
+}
+
 function checkDigit(digits: string, length: number): number {
   let sum = 0;
   for (let index = 0; index < length; index++) {

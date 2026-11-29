@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { CreateUserDialog, UserListSection, UserListSkeleton } from "@/features/users";
+import { CreateUserDialog, EditUserDialog, UserListSection, UserListSkeleton } from "@/features/users";
 import { PageHeader } from "@/shared/components/page-header";
 
 export default function UsersPage({ searchParams }: PageProps<"/users">) {
@@ -14,6 +14,7 @@ export default function UsersPage({ searchParams }: PageProps<"/users">) {
         <UserListSection
           searchParams={searchParams}
           emptyAction={<CreateUserDialog triggerLabel="Cadastrar o primeiro usuário" triggerStyle="link" />}
+          rowActions={(user) => <EditUserDialog user={user} />}
         />
       </Suspense>
     </>

@@ -1,7 +1,6 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { ApiError } from "@/shared/api/problem-details";
 import { updateUser } from "./update-user.api";
 import { parseUserForm, readUserForm } from "../shared/user-form/user-form.schema";
@@ -30,7 +29,8 @@ export async function updateUserAction(
     throw error;
   }
 
+  // The form lives in a dialog over the list or the details: refresh both, and the dialog closes itself.
   revalidatePath("/users");
-  // redirect throws a control-flow exception, so it stays outside the try/catch.
-  redirect(`/users/${id}`);
+  revalidatePath(`/users/${id}`);
+  return { values, fieldErrors: {}, savedUserId: Number(id) };
 }

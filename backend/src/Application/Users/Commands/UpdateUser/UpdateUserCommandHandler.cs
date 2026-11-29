@@ -13,7 +13,11 @@ internal sealed class UpdateUserCommandHandler(IUserRepository repository)
     {
         var user = await repository.GetByIdAsync(request.Id, cancellationToken)
             ?? throw new UserNotFoundException(request.Id);
-        user.Update(request.FullName!, Email.Create(request.Email), Cpf.Create(request.Cpf), request.Status!.Value);
+        user.Update(
+            request.FullName!,
+            Email.Create(request.Email),
+            Cpf.Create(request.Cpf),
+            request.Status!.Value);
         await repository.UpdateAsync(user, cancellationToken);
         return UserDto.FromEntity(user);
     }

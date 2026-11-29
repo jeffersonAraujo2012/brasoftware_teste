@@ -192,11 +192,13 @@
   <tr><th style="width:34%">Arquivo</th><th style="width:11%">Roda em</th><th>Papel no cadastro</th></tr>
   <tr><td><code>app/users/page.tsx</code></td><td><span class="tag srv">servidor</span></td><td>A página <code>/users</code>. Coloca o botão <strong>Novo usuário</strong> no cabeçalho e a lista embaixo.</td></tr>
   <tr><td><code>features/users/index.ts</code></td><td><span class="tag any">ambos</span></td><td>A "porta da frente" da feature: a página importa o modal por aqui.</td></tr>
-  <tr><td><code>create-user/create-user-dialog.tsx</code></td><td><span class="tag cli">navegador</span></td><td>O botão e o modal. Abre, fecha e entrega ao formulário a action de cadastro.</td></tr>
+  <tr><td><code>create-user/create-user-dialog.tsx</code></td><td><span class="tag cli">navegador</span></td><td>Configura o modal de cadastro e entrega ao formulário a action de cadastro.</td></tr>
+  <tr><td><code>src/shared/components/form-dialog.tsx</code></td><td><span class="tag cli">navegador</span></td><td>O botão e o modal em si: abre, fecha e recria o formulário a cada abertura. A edição na lista usa o mesmo.</td></tr>
   <tr><td><code>shared/user-form/user-form.tsx</code></td><td><span class="tag cli">navegador</span></td><td>Os campos. Envia os dados, mostra "Salvando..." e exibe os erros.</td></tr>
+  <tr><td><code>src/shared/components/cpf-input.tsx</code></td><td><span class="tag cli">navegador</span></td><td>O campo de CPF: aceita só dígitos e aplica a máscara enquanto se digita.</td></tr>
   <tr><td><code>create-user/create-user.action.ts</code></td><td><span class="tag act">action</span></td><td>O "maestro": recebe o formulário, valida, chama a API e decide a resposta.</td></tr>
   <tr><td><code>shared/user-form/user-form.schema.ts</code></td><td><span class="tag any">ambos</span></td><td>Lê os campos do <code>FormData</code> e os valida com o Zod.</td></tr>
-  <tr><td><code>src/shared/utils/cpf.ts</code></td><td><span class="tag any">ambos</span></td><td>Confere os dígitos verificadores do CPF.</td></tr>
+  <tr><td><code>src/shared/utils/cpf.ts</code></td><td><span class="tag any">ambos</span></td><td>Confere os dígitos verificadores do CPF e monta a máscara do campo.</td></tr>
   <tr><td><code>shared/user-form/user-form.state.ts</code></td><td><span class="tag any">ambos</span></td><td>Define o formato do estado do formulário e traduz os erros da API para mensagens.</td></tr>
   <tr><td><code>create-user/create-user.api.ts</code></td><td><span class="tag srv">servidor</span></td><td><code>createUser()</code>: diz qual rota da API chamar e com qual método.</td></tr>
   <tr><td><code>src/shared/api/api-client.ts</code></td><td><span class="tag srv">servidor</span></td><td>Faz a requisição HTTP de verdade e transforma respostas de erro em <code>ApiError</code>.</td></tr>
@@ -233,7 +235,7 @@
   <g font-size="12" fill="#1d2433" stroke-width="1.5">
     <!-- browser side -->
     <line x1="55" y1="75" x2="183" y2="75" stroke="#5b6475" marker-end="url(#m2)"/><text x="60" y="69">1. clica em Novo usuário</text>
-    <text x="192" y="100" fill="#5b6475">2. formKey + 1 e showModal(): o modal aparece</text>
+    <text x="192" y="100" fill="#5b6475">2. contentKey + 1 e showModal(): o modal aparece</text>
     <line x1="185" y1="125" x2="328" y2="125" stroke="#5b6475" marker-end="url(#m2)"/><text x="192" y="119">3. monta um form vazio</text>
     <line x1="55" y1="160" x2="328" y2="160" stroke="#5b6475" marker-end="url(#m2)"/><text x="60" y="154">4. preenche e clica em Cadastrar</text>
     <text x="337" y="190" fill="#5b6475">5. pending = true: o botão mostra "Salvando..." e fica desativado</text>
@@ -281,7 +283,6 @@
     <text x="75" y="160" font-weight="700" fill="#2f5fd0">page.tsx</text><text x="200" y="160" fill="#2f5fd0">"/users"</text>
     <text x="75" y="188">error.tsx</text><text x="200" y="188" fill="#5b6475">tela de erro</text>
     <text x="75" y="216">[id]/page.tsx</text><text x="200" y="216" fill="#5b6475">"/users/7"</text>
-    <text x="75" y="244">[id]/edit/page.tsx</text>
   </g>
   <line x1="350" y1="160" x2="410" y2="160" stroke="#5b6475" stroke-width="1.6" marker-end="url(#m3)"/>
 
@@ -340,7 +341,7 @@
 
 <!-- ============================================================ -->
 <h2 id="p2"><span class="step">Passo 2</span>O botão "Novo usuário" abre o modal</h2>
-<p>Arquivo: <code>features/users/create-user/create-user-dialog.tsx</code> <span class="tag cli">navegador</span>. Ele desenha duas coisas: o botão e um <code>&lt;dialog&gt;</code>, o modal nativo do HTML. O <code>&lt;dialog&gt;</code> já está na página desde o início, só que <strong>fechado</strong> (invisível).</p>
+<p>Arquivos: <code>features/users/create-user/create-user-dialog.tsx</code> e <code>src/shared/components/form-dialog.tsx</code> <span class="tag cli">navegador</span>. O <code>CreateUserDialog</code> só diz <em>o que</em> vai no modal. Quem desenha o botão e o <code>&lt;dialog&gt;</code>, o modal nativo do HTML, é o <code>FormDialog</code>, que a edição na lista também usa. O <code>&lt;dialog&gt;</code> já está na página desde o início, só que <strong>fechado</strong> (invisível).</p>
 
 <figure>
 <svg viewBox="0 0 1000 250" role="img" aria-label="Estados do modal">
@@ -354,45 +355,54 @@
   <text x="850" y="157" text-anchor="middle" font-size="12.5" fill="#5b6475">fundo escurecido e inativo</text>
   <path d="M260,95 C420,40 580,40 740,95" fill="none" stroke="#5b6475" stroke-width="1.6" marker-end="url(#m4)"/>
   <text x="500" y="30" text-anchor="middle" font-size="13" font-weight="600" fill="#1d2433">clique em "Novo usuário" → open()</text>
-  <text x="500" y="50" text-anchor="middle" font-size="12" fill="#5b6475">setFormKey(key + 1) e dialogRef.current.showModal()</text>
+  <text x="500" y="50" text-anchor="middle" font-size="12" fill="#5b6475">setContentKey(key + 1) e dialog.showModal()</text>
   <path d="M740,155 C580,215 420,215 260,155" fill="none" stroke="#5b6475" stroke-width="1.6" marker-end="url(#m4)"/>
-  <text x="500" y="222" text-anchor="middle" font-size="13" font-weight="600" fill="#1d2433">close() → dialogRef.current.close()</text>
+  <text x="500" y="222" text-anchor="middle" font-size="13" font-weight="600" fill="#1d2433">close() → dialog.close()</text>
   <text x="500" y="242" text-anchor="middle" font-size="12" fill="#5b6475">por ✕, Cancelar, clique no fundo ou cadastro salvo (onSaved). A tecla Esc fecha sozinha.</text>
 </svg>
 <figcaption>Figura 4. O modal só tem dois estados. Quem abre é o botão, e quem fecha são quatro caminhos diferentes, mais o Esc.</figcaption>
 </figure>
 
-<pre><code><span class="file">features/users/create-user/create-user-dialog.tsx (trechos)</span><span class="s">"use client"</span>;                                                                    <span class="n">1</span>
+<pre><code><span class="file">features/users/create-user/create-user-dialog.tsx</span><span class="s">"use client"</span>;                                                                    <span class="n">1</span>
 
 <span class="k">export function</span> CreateUserDialog({ triggerLabel = <span class="s">"Novo usuário"</span>, triggerStyle = <span class="s">"button"</span> }) {
-  <span class="k">const</span> dialogRef = useRef&lt;HTMLDialogElement&gt;(<span class="k">null</span>);                                 <span class="n">2</span>
-  <span class="k">const</span> titleId = useId();                                                         <span class="n">3</span>
-  <span class="k">const</span> [formKey, setFormKey] = useState(0);                                       <span class="n">4</span>
-
-  <span class="k">const</span> open = () =&gt; {
-    setFormKey((key) =&gt; key + 1);
-    dialogRef.current?.showModal();                                                <span class="n">5</span>
-  };
-
-  <span class="k">const</span> close = useCallback(() =&gt; dialogRef.current?.close(), []);                 <span class="n">6</span>
-
   <span class="k">return</span> (
-    &lt;&gt;
-      &lt;button type=<span class="s">"button"</span> onClick={open}&gt;{triggerLabel}&lt;/button&gt;                  <span class="n">7</span>
-
-      &lt;dialog ref={dialogRef} aria-labelledby={titleId}
-        onClick={(event) =&gt; { <span class="k">if</span> (event.target === event.currentTarget) close(); }}&gt;  <span class="n">8</span>
-        ...
+    &lt;FormDialog title=<span class="s">"Novo usuário"</span> triggerLabel={triggerLabel} ...&gt;               <span class="n">2</span>
+      {(close) =&gt; (                                                                <span class="n">3</span>
         &lt;UserForm
-          key={formKey}                                                            <span class="n">9</span>
-          action={createUserAction}                                                <span class="n">10</span>
-          initialState={initialFormState()}                                        <span class="n">11</span>
+          action={createUserAction}                                                <span class="n">4</span>
+          initialState={initialFormState()}                                        <span class="n">5</span>
           submitLabel=<span class="s">"Cadastrar"</span>
           cancel={{ onCancel: close }}
-          onSaved={close}                                                          <span class="n">12</span>
+          onSaved={close}                                                          <span class="n">6</span>
           framed={<span class="k">false</span>}
           autoFocus
         /&gt;
+      )}
+    &lt;/FormDialog&gt;
+  );
+}</code></pre>
+
+<pre><code><span class="file">src/shared/components/form-dialog.tsx (trechos)</span><span class="k">export function</span> FormDialog({ title, triggerLabel, children, ... }) {
+  <span class="k">const</span> [dialog, setDialog] = useState&lt;HTMLDialogElement | <span class="k">null</span>&gt;(<span class="k">null</span>);          <span class="n">7</span>
+  <span class="k">const</span> titleId = useId();                                                         <span class="n">8</span>
+  <span class="k">const</span> [contentKey, setContentKey] = useState(0);                                 <span class="n">9</span>
+
+  <span class="k">const</span> open = () =&gt; {
+    setContentKey((key) =&gt; key + 1);
+    dialog?.showModal();                                                           <span class="n">10</span>
+  };
+
+  <span class="k">const</span> close = useCallback(() =&gt; dialog?.close(), [dialog]);                      <span class="n">11</span>
+
+  <span class="k">return</span> (
+    &lt;&gt;
+      &lt;button type=<span class="s">"button"</span> onClick={open}&gt;{triggerLabel}&lt;/button&gt;                  <span class="n">12</span>
+
+      &lt;dialog ref={setDialog} aria-labelledby={titleId}
+        onClick={(event) =&gt; { <span class="k">if</span> (event.target === event.currentTarget) close(); }}&gt;  <span class="n">13</span>
+        ...
+        &lt;div key={contentKey}&gt;{children(close)}&lt;/div&gt;                            <span class="n">14</span>
       &lt;/dialog&gt;
     &lt;/&gt;
   );
@@ -401,17 +411,19 @@
 <table>
   <tr><th style="width:6%">#</th><th>O que acontece</th></tr>
   <tr><td><span class="n">1</span></td><td>Precisa rodar no navegador, porque responde a cliques e guarda estado.</td></tr>
-  <tr><td><span class="n">2</span></td><td><code>useRef</code> cria uma "alça" para o elemento <code>&lt;dialog&gt;</code> real da página. Depois que o React desenha o modal, <code>dialogRef.current</code> aponta para ele, e o código pode chamar os métodos do navegador (<code>showModal</code> e <code>close</code>).</td></tr>
-  <tr><td><span class="n">3</span></td><td><code>useId</code> gera um id único para o título. O <code>aria-labelledby</code> usa esse id para que leitores de tela anunciem "Novo usuário" ao abrir o modal. O id precisa ser único porque a lista vazia tem um segundo botão de cadastro, e cada um cria o próprio modal.</td></tr>
-  <tr><td><span class="n">4</span></td><td><code>useState(0)</code> cria uma memória com valor inicial 0. Ele devolve o valor atual (<code>formKey</code>) e a função que o troca (<code>setFormKey</code>). Esse número serve para "zerar" o formulário (veja o item 9).</td></tr>
-  <tr><td><span class="n">5</span></td><td><code>showModal()</code> é do próprio navegador: mostra o dialog na frente de tudo, escurece o fundo, impede cliques atrás dele, prende o foco do teclado no modal e faz o Esc fechar. Tudo isso sem nenhuma biblioteca.</td></tr>
-  <tr><td><span class="n">6</span></td><td><code>useCallback</code> guarda a <em>mesma</em> função <code>close</code> entre uma renderização e outra. Sem ele, a cada renderização nasceria uma função nova. Isso importa no passo 9, porque o formulário observa o <code>onSaved</code>.</td></tr>
-  <tr><td><span class="n">7</span></td><td><code>onClick={open}</code> liga o clique à função <code>open</code>. O <code>type="button"</code> garante que o botão não envie formulário nenhum.</td></tr>
-  <tr><td><span class="n">8</span></td><td>Um clique "no próprio <code>&lt;dialog&gt;</code>", e não num filho dele, só acontece na área escura em volta do painel. Então esse clique fecha o modal.</td></tr>
-  <tr><td><span class="n">9</span></td><td><strong><code>key</code></strong> é uma prop especial do React. Quando a <code>key</code> muda, o React <strong>descarta o componente e cria um novo do zero</strong>, com a memória limpa. Como <code>open()</code> soma 1 à <code>formKey</code>, cada abertura mostra um formulário vazio, sem os erros ou os valores da tentativa anterior.</td></tr>
-  <tr><td><span class="n">10</span></td><td>O modal entrega ao formulário <strong>qual action chamar</strong>. O <code>UserForm</code> não sabe se está criando ou editando. Quem decide é quem o usa. A tela de edição usa o mesmo <code>UserForm</code> com outra action.</td></tr>
-  <tr><td><span class="n">11</span></td><td><code>initialFormState()</code>, do <code>user-form.state.ts</code>, devolve o estado inicial: campos vazios, status "active" e nenhum erro.</td></tr>
-  <tr><td><span class="n">12</span></td><td>"Quando salvar, feche o modal." O formulário chama <code>onSaved</code> depois de um cadastro bem-sucedido (passo 9 deste documento).</td></tr>
+  <tr><td><span class="n">2</span></td><td>O <code>CreateUserDialog</code> só configura o modal: título, descrição e o texto do botão. Todo o comportamento de abrir e fechar está no <code>FormDialog</code>, em <code>src/shared/components</code>, porque o modal de edição de cada linha da lista (<code>EditUserDialog</code>) funciona do mesmo jeito.</td></tr>
+  <tr><td><span class="n">3</span></td><td>O conteúdo do modal é uma <strong>função</strong> (o padrão <em>render prop</em>). O <code>FormDialog</code> a chama passando a função <code>close</code>, e ela devolve o formulário. Assim o formulário consegue fechar o modal, e o <code>FormDialog</code> não precisa saber nada de usuários.</td></tr>
+  <tr><td><span class="n">4</span></td><td>O modal entrega ao formulário <strong>qual action chamar</strong>. O <code>UserForm</code> não sabe se está criando ou editando. Quem decide é quem o usa. O modal de edição usa o mesmo <code>UserForm</code> com outra action.</td></tr>
+  <tr><td><span class="n">5</span></td><td><code>initialFormState()</code>, do <code>user-form.state.ts</code>, devolve o estado inicial: campos vazios, status "active" e nenhum erro.</td></tr>
+  <tr><td><span class="n">6</span></td><td>"Quando salvar, feche o modal." O formulário chama <code>onSaved</code> depois de um cadastro bem-sucedido (passo 9 deste documento).</td></tr>
+  <tr><td><span class="n">7</span></td><td>Uma "alça" para o elemento <code>&lt;dialog&gt;</code> real da página. Com <code>ref={setDialog}</code>, o React chama <code>setDialog</code> com o elemento assim que o cria, e o código pode chamar os métodos do navegador (<code>showModal</code> e <code>close</code>). O elemento fica num estado, e não num <code>useRef</code>, porque a função <code>close</code> é entregue ao conteúdo durante a renderização (item 14), e o React não permite ler um ref nesse momento.</td></tr>
+  <tr><td><span class="n">8</span></td><td><code>useId</code> gera um id único para o título. O <code>aria-labelledby</code> usa esse id para que leitores de tela anunciem o título ao abrir o modal. O id precisa ser único porque a página tem vários modais: os dois botões de cadastro e um de edição por linha.</td></tr>
+  <tr><td><span class="n">9</span></td><td><code>useState(0)</code> cria uma memória com valor inicial 0. Ele devolve o valor atual (<code>contentKey</code>) e a função que o troca (<code>setContentKey</code>). Esse número serve para "zerar" o formulário (veja o item 14).</td></tr>
+  <tr><td><span class="n">10</span></td><td><code>showModal()</code> é do próprio navegador: mostra o dialog na frente de tudo, escurece o fundo, impede cliques atrás dele, prende o foco do teclado no modal e faz o Esc fechar. Tudo isso sem nenhuma biblioteca.</td></tr>
+  <tr><td><span class="n">11</span></td><td><code>useCallback</code> guarda a <em>mesma</em> função <code>close</code> entre uma renderização e outra, enquanto o elemento não mudar. Sem ele, a cada renderização nasceria uma função nova. Isso importa no passo 9, porque o formulário observa o <code>onSaved</code>.</td></tr>
+  <tr><td><span class="n">12</span></td><td><code>onClick={open}</code> liga o clique à função <code>open</code>. O <code>type="button"</code> garante que o botão não envie formulário nenhum.</td></tr>
+  <tr><td><span class="n">13</span></td><td>Um clique "no próprio <code>&lt;dialog&gt;</code>", e não num filho dele, só acontece na área escura em volta do painel. Então esse clique fecha o modal.</td></tr>
+  <tr><td><span class="n">14</span></td><td><strong><code>key</code></strong> é uma prop especial do React. Quando a <code>key</code> muda, o React <strong>descarta o que está dentro e cria tudo de novo</strong>, com a memória limpa. Como <code>open()</code> soma 1 à <code>contentKey</code>, cada abertura mostra um formulário novo, sem os erros ou os valores da tentativa anterior.</td></tr>
 </table>
 
 <!-- ============================================================ -->
@@ -903,10 +915,10 @@ Se a API está desligada, o <code>fetch</code> nem recebe uma resposta e lança 
 <ol>
   <li><strong>A action devolve o estado vazio com o <code>savedUserId</code>.</strong> O <code>useActionState</code> recebe esse estado, desliga o <code>pending</code> e o formulário se redesenha, já vazio.</li>
   <li><strong>O <code>useEffect</code> percebe que <code>savedUserId</code> mudou</strong> (antes era <code>undefined</code>) e chama <code>onSaved(1)</code>.</li>
-  <li><strong><code>onSaved</code> é o <code>close</code> do <code>CreateUserDialog</code></strong>, que chama <code>dialog.close()</code>. O modal desaparece.</li>
+  <li><strong><code>onSaved</code> é o <code>close</code> que o <code>FormDialog</code> entregou ao <code>CreateUserDialog</code></strong>, e ele chama <code>dialog.close()</code>. O modal desaparece.</li>
   <li><strong>Ao mesmo tempo</strong>, o <code>revalidatePath("/users")</code> fez o Next redesenhar a página no servidor. O <code>UserListSection</code> buscou a lista de novo na API, e o resultado veio na mesma resposta. O React trocou só a tabela. A lista tem o usuário novo, e o cabeçalho e o restante da página ficam como estavam.</li>
 </ol>
-<p>Na próxima vez que alguém clicar em <strong>Novo usuário</strong>, o <code>open()</code> soma 1 à <code>formKey</code>, o React cria um <code>UserForm</code> novo, com memória limpa, e o ciclo recomeça do passo 2.</p>
+<p>Na próxima vez que alguém clicar em <strong>Novo usuário</strong>, o <code>open()</code> soma 1 à <code>contentKey</code>, o React cria um <code>UserForm</code> novo, com memória limpa, e o ciclo recomeça do passo 2.</p>
 
 <!-- ============================================================ -->
 <h2 id="resumo">Resumo arquivo por arquivo</h2>
@@ -933,10 +945,10 @@ Se a API está desligada, o <code>fetch</code> nem recebe uma resposta e lança 
 <h2 id="faq">Perguntas que costumam surgir</h2>
 
 <h3>Por que o modal abre sempre vazio, mesmo depois de um erro?</h3>
-<p>Por causa da <code>key={formKey}</code> do passo 2. Cada abertura muda a <code>key</code>, e o React cria um <code>UserForm</code> novo, com o <code>useActionState</code> voltando ao estado inicial. Sem isso, quem fechasse o modal com erros na tela encontraria os mesmos erros ao abri-lo de novo.</p>
+<p>Por causa da <code>key={contentKey}</code> do passo 2. Cada abertura muda a <code>key</code>, e o React cria um <code>UserForm</code> novo, com o <code>useActionState</code> voltando ao estado inicial. Sem isso, quem fechasse o modal com erros na tela encontraria os mesmos erros ao abri-lo de novo.</p>
 
 <h3>Por que o que eu digitei não some quando aparece um erro?</h3>
-<p>Depois de cada envio, o React reinicia os campos para o <code>defaultValue</code>. A action devolve os <code>values</code> digitados junto com os erros, e o formulário usa esses <code>values</code> como <code>defaultValue</code>. Então os campos voltam preenchidos com o que estava lá.</p>
+<p>Depois de cada envio, o React reinicia os campos para o <code>defaultValue</code>. A action devolve os <code>values</code> digitados junto com os erros, e o formulário usa esses <code>values</code> como <code>defaultValue</code>. Então os campos voltam preenchidos com o que estava lá. Há dois cuidados extras. O CPF guarda o próprio valor em estado, para aplicar a máscara, e por isso não é reiniciado. E um <code>&lt;select&gt;</code> volta para a opção da primeira renderização, mesmo que o <code>defaultValue</code> mude. Por isso o select de status recebe <code>key={values.status}</code>: quando o status enviado muda, o React recria o select já com a opção certa.</p>
 
 <h3>Se a action roda no servidor, por que <code>user-form.state.ts</code> e o schema rodam nos dois lados?</h3>
 <p>Porque o <code>UserForm</code>, no navegador, também importa alguns pedaços deles: o <em>tipo</em> <code>UserFormState</code> (que desaparece ao compilar) e as constantes <code>MAX_FULL_NAME_LENGTH</code> e <code>MAX_EMAIL_LENGTH</code>, usadas no <code>maxLength</code> dos campos. Esses arquivos não têm nada secreto. O que é secreto (o endereço da API) está nos arquivos com <code>server-only</code>.</p>
