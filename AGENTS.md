@@ -59,6 +59,17 @@ Os testes de integração acompanham o caminho de uma requisição pela API. O e
   Etapas sem efeito observável pela rota, como o `LoggingBehavior`, podem ficar sem teste no arquivo da rota, desde que tenham testes de unidade.
 - **Comentários de etapa são mantidos.** Marque o início de cada etapa com comentários `// REVIEW:` que digam qual parte do fluxo os testes seguintes cobrem, como `// REVIEW: 1. Binding: route {id} -> long.`. Ao contrário dos testes de unidade, nos testes de integração esses comentários **são commitados**, porque o fluxo atravessa várias camadas e não fica evidente só pelo nome dos testes. A regra de remoção antes do commit vale apenas para os testes de unidade.
 
+## Organização do frontend
+
+O frontend (`frontend/`) é organizado por funcionalidade e, dentro de cada funcionalidade, por caso de uso. O `frontend/README.md` descreve as pastas atuais.
+
+- **Rotas finas.** As rotas em `src/app` só montam as telas com o que as features exportam. Regras, chamadas à API e formulários ficam nas features.
+- **Uma pasta por feature.** Cada assunto tem uma pasta em `src/features`, como `src/features/users`. O `index.ts` dela é o único arquivo que pode ser importado de fora, sempre por `@/features/<feature>`. O ESLint bloqueia importações de arquivos internos.
+- **Uma pasta por caso de uso.** Dentro da feature, cada caso de uso tem a própria pasta, com o nome no formato verbo e substantivo, em inglês, como `create-user` e `list-users`. Ela reúne o componente da tela, a Server Action e a chamada à API daquele caso de uso. Casos de uso de leitura não têm action: o Server Component busca os dados durante a renderização.
+- **`shared/` só para o que é comum.** O que mais de um caso de uso da feature usa fica em `<feature>/shared`, como os tipos do contrato e o formulário de cadastro e edição. Algo usado por um só caso de uso fica na pasta dele. O que serve a mais de uma feature fica em `src/shared`.
+- **Casos de uso não se importam.** Um caso de uso importa só os próprios arquivos, os de `<feature>/shared` e os de `src/shared`, e o ESLint garante isso. Quando uma tela junta casos de uso, a rota faz a composição, passando um componente por prop, como o `emptyAction` da lista de usuários.
+- **Sufixo pelo papel do arquivo.** Use `.action.ts` para Server Actions, `.api.ts` para chamadas à API (com `import "server-only"`), `.schema.ts` para schemas Zod, `.state.ts` para o estado de formulários e `.types.ts` para tipos.
+
 ## Commits e pull requests
 
 Os títulos dos commits seguem o padrão [Conventional Commits](https://www.conventionalcommits.org/pt-br/): `<tipo>(<escopo opcional>): <descrição>`. Escreva a descrição e o corpo em português brasileiro, no imperativo e com inicial minúscula, como em `docs: documentar a configuração local`. Escolha o tipo pelo efeito da mudança.
