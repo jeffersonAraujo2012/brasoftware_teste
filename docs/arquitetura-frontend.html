@@ -81,7 +81,7 @@
   <text x="414" y="137" text-anchor="middle" font-size="9" fill="#5b6475">escritas: criar,</text>
   <text x="414" y="150" text-anchor="middle" font-size="9" fill="#5b6475">editar, excluir</text>
   <rect x="212" y="170" width="266" height="52" rx="6" fill="#fff" stroke="#9db4ec"/>
-  <text x="345" y="190" text-anchor="middle" font-size="10.5" font-weight="600" fill="#1d2433">users-api.ts → api-client.ts (fetch)</text>
+  <text x="345" y="190" text-anchor="middle" font-size="10.5" font-weight="600" fill="#1d2433">*.api.ts → api-client.ts (fetch)</text>
   <text x="345" y="207" text-anchor="middle" font-size="9.5" fill="#5b6475">única saída para a API · lê API_BASE_URL</text>
   <line x1="276" y1="161" x2="276" y2="168" stroke="#5b6475" stroke-width="1.3" marker-end="url(#a)"/>
   <line x1="414" y1="161" x2="414" y2="168" stroke="#5b6475" stroke-width="1.3" marker-end="url(#a)"/>
@@ -108,7 +108,7 @@
 
 <div class="cards">
   <div class="card" style="border-top-color:#2f5fd0"><h4>Rotas (<code>src/app</code>)</h4><p>Definem os endereços e montam as telas. Ficam finas: só juntam peças das features.</p></div>
-  <div class="card" style="border-top-color:#6b46c1"><h4>Feature (<code>src/features/users</code>)</h4><p>Tudo o que é de usuários: chamadas à API, ações, componentes, schema Zod e tipos.</p></div>
+  <div class="card" style="border-top-color:#6b46c1"><h4>Feature (<code>src/features/users</code>)</h4><p>Tudo o que é de usuários, com uma pasta por caso de uso (listar, ver, cadastrar, editar e excluir) e uma <code>shared/</code> para o que é comum.</p></div>
   <div class="card" style="border-top-color:#1f8a5b"><h4>Compartilhado (<code>src/shared</code>)</h4><p>O que não pertence a uma feature: cliente HTTP, componentes comuns, CPF, datas e paginação.</p></div>
 </div>
 
@@ -116,7 +116,7 @@
 <p><strong>Nenhum dos dois, no sentido estrito.</strong> A organização combina três ideias que se encaixam bem no Next.js moderno:</p>
 <table>
   <tr><th style="width:26%">Padrão</th><th>Onde aparece aqui</th></tr>
-  <tr><td><strong>Arquitetura modular por funcionalidade</strong> (<em>feature-based</em> ou <em>feature-sliced</em>)</td><td>O código é agrupado pelo <strong>assunto</strong> (<code>features/users</code>), e não pelo tipo técnico (todos os componentes numa pasta, todos os serviços em outra). Para criar uma feature de "perfis", por exemplo, bastaria uma nova pasta <code>features/profiles</code>, sem tocar em <code>users</code>. O <code>index.ts</code> é a "porta da frente" da feature: de fora dela, só se importa por ele, e o ESLint bloqueia qualquer importação de arquivo interno.</td></tr>
+  <tr><td><strong>Arquitetura modular por funcionalidade</strong> (<em>feature-based</em> ou <em>feature-sliced</em>)</td><td>O código é agrupado pelo <strong>assunto</strong> (<code>features/users</code>), e não pelo tipo técnico (todos os componentes numa pasta, todos os serviços em outra). Para criar uma feature de "perfis", por exemplo, bastaria uma nova pasta <code>features/profiles</code>, sem tocar em <code>users</code>. Dentro da feature, a divisão continua pelo assunto: uma pasta por caso de uso. O <code>index.ts</code> é a "porta da frente" da feature: de fora dela, só se importa por ele, e o ESLint bloqueia qualquer importação de arquivo interno.</td></tr>
   <tr><td><strong>Backend for Frontend (BFF)</strong></td><td>O servidor do Next faz a ponte com a API: guarda a URL dela, valida os formulários e traduz os erros em mensagens para o usuário.</td></tr>
   <tr><td><strong>Componentes de servidor e de cliente</strong> (modelo do React 19)</td><td>Cada componente roda no servidor (busca dados, sem JavaScript no navegador) ou no cliente (interação), e a fronteira é explícita (<code>"use client"</code>, <code>"use server"</code>, <code>server-only</code>).</td></tr>
 </table>
@@ -125,9 +125,9 @@
 <p>No MVC há três papéis bem separados: o <em>Model</em> (dados e regras), a <em>View</em> (apresentação) e o <em>Controller</em>, que recebe a requisição, aciona o Model e escolhe a View. Dá para enxergar analogias aqui, mas não um MVC propriamente dito:</p>
 <table>
   <tr><th style="width:18%">Papel do MVC</th><th style="width:40%">Equivalente aproximado</th><th>Diferença</th></tr>
-  <tr><td>Model</td><td><code>types/</code> e <code>api/</code></td><td>Não há regras de negócio no frontend: elas estão na API. Aqui ficam só os tipos e o acesso aos dados.</td></tr>
-  <tr><td>View</td><td><code>components/</code></td><td>Componentes React, que também podem buscar dados (Server Components). Num MVC clássico, a View só exibe.</td></tr>
-  <tr><td>Controller</td><td>Rotas (<code>app/</code>) e <code>actions/</code></td><td>Não existe um objeto controlador central. A rota é definida pelo arquivo, e cada ação é uma função isolada.</td></tr>
+  <tr><td>Model</td><td><code>*.types.ts</code> e <code>*.api.ts</code></td><td>Não há regras de negócio no frontend: elas estão na API. Aqui ficam só os tipos e o acesso aos dados.</td></tr>
+  <tr><td>View</td><td>Componentes (<code>*.tsx</code>)</td><td>Componentes React, que também podem buscar dados (Server Components). Num MVC clássico, a View só exibe.</td></tr>
+  <tr><td>Controller</td><td>Rotas (<code>app/</code>) e <code>*.action.ts</code></td><td>Não existe um objeto controlador central. A rota é definida pelo arquivo, e cada ação é uma função isolada.</td></tr>
 </table>
 
 <h3>Por que não é MVVM</h3>
@@ -143,7 +143,7 @@
   <tr><td><span class="tag srv">nenhum</span></td><td>Server Component: roda só no servidor, pode ser <code>async</code> e buscar dados. Não envia JavaScript para o navegador.</td><td>páginas, <code>user-table</code>, <code>user-list-section</code>, <code>user-details-section</code>...</td></tr>
   <tr><td><span class="tag cli">"use client"</span></td><td>Client Component: também roda no navegador e pode ter estado, eventos e efeitos.</td><td><code>user-form</code>, <code>create-user-dialog</code>, <code>delete-user-button</code>, <code>error.tsx</code></td></tr>
   <tr><td><span class="tag act">"use server"</span></td><td>Server Actions: funções do servidor que o navegador chama por um POST que o próprio Next gera.</td><td><code>create-user.action.ts</code>, <code>update-user.action.ts</code>, <code>delete-user.action.ts</code></td></tr>
-  <tr><td><span class="tag srv">server-only</span></td><td>Proteção: se algum componente de cliente importar esse módulo, o <strong>build falha</strong>. Assim, o código que conhece a URL da API nunca vai para o navegador.</td><td><code>api-client.ts</code>, <code>users-api.ts</code>, <code>load-user.ts</code></td></tr>
+  <tr><td><span class="tag srv">server-only</span></td><td>Proteção: se algum componente de cliente importar esse módulo, o <strong>build falha</strong>. Assim, o código que conhece a URL da API nunca vai para o navegador.</td><td><code>api-client.ts</code>, <code>user.api.ts</code> e os <code>*.api.ts</code> de cada caso de uso</td></tr>
 </table>
 
 <h2>4. Para que serve cada arquivo</h2>
@@ -161,29 +161,42 @@
 </table>
 
 <h3>Feature de usuários: <code>src/features/users</code></h3>
+<p>Dentro da feature, há <strong>uma pasta por caso de uso</strong>. Cada uma reúne a tela, a Server Action (quando o caso de uso grava dados) e a chamada à API, para que um fluxo inteiro possa ser lido sem sair da pasta. O que mais de um caso de uso usa fica em <code>shared/</code>. Os casos de uso de leitura (<code>list-users</code> e <code>get-user</code>) não têm action: os Server Components buscam os dados durante a renderização.</p>
 <table>
   <tr><th style="width:36%">Arquivo</th><th style="width:9%">Roda em</th><th>Responsabilidade</th></tr>
   <tr><td><code>index.ts</code></td><td>—</td><td>A "porta da frente" da feature: exporta só o que as rotas usam. Os arquivos internos podem mudar sem afetar as rotas, e o ESLint (<code>no-restricted-imports</code>) impede importá-los de fora.</td></tr>
-  <tr><td><code>types/user.ts</code></td><td><span class="tag any">ambos</span></td><td>Tipos do contrato da API (<code>User</code>, <code>UserPage</code>, <code>UserInput</code>) e as listas de valores válidos (status e campos de ordenação).</td></tr>
-  <tr><td><code>api/users-api.ts</code></td><td><span class="tag srv">servidor</span></td><td>Uma função por rota da API: <code>listUsers</code>, <code>getUser</code>, <code>createUser</code>, <code>updateUser</code>, <code>deleteUser</code>.</td></tr>
-  <tr><td><code>api/load-user.ts</code></td><td><span class="tag srv">servidor</span></td><td>Carrega um usuário para uma página. Se a API responder 400 ou 404, chama <code>notFound()</code>.</td></tr>
-  <tr><td><code>actions/create-user.action.ts</code></td><td><span class="tag act">action</span></td><td>Cadastro: valida com o schema, chama a API, atualiza a lista e devolve um formulário vazio, e o modal fecha.</td></tr>
-  <tr><td><code>actions/update-user.action.ts</code></td><td><span class="tag act">action</span></td><td>Edição: valida com o schema, salva e redireciona para os detalhes.</td></tr>
-  <tr><td><code>actions/delete-user.action.ts</code></td><td><span class="tag act">action</span></td><td>Exclusão: exclui e volta para a lista. Se o usuário já não existe (404), trata como excluído.</td></tr>
-  <tr><td><code>actions/form-state.ts</code></td><td><span class="tag any">ambos</span></td><td>O formato do estado do formulário e a tradução dos erros da API (400, 404 e 409) para mensagens por campo em português.</td></tr>
-  <tr><td><code>schemas/user-form.schema.ts</code></td><td><span class="tag any">ambos</span></td><td>Schema <strong>Zod</strong> do formulário, como a documentação do Next recomenda para validar Server Actions. Repete as regras básicas da API (nome até 150, e-mail, CPF, status) para responder antes da requisição. O sufixo <code>.schema</code> evita confusão com o componente <code>user-form.tsx</code>.</td></tr>
-  <tr><td><code>utils/status-labels.ts</code></td><td><span class="tag any">ambos</span></td><td>Rótulos do status ("Ativo"/"Inativo"). Ficam na feature porque o status é um conceito de usuário.</td></tr>
-  <tr><td><code>utils/list-params.ts</code></td><td><span class="tag any">ambos</span></td><td>Converte a query string (<code>?page=&amp;sortBy=&amp;sortDirection=</code>) em parâmetros seguros, com valores padrão, e gera os links de ordenação e paginação.</td></tr>
-  <tr><td><code>components/user-list-section.tsx</code></td><td><span class="tag srv">servidor</span></td><td>Lê a query string, busca a página na API e escolhe o que mostrar: lista vazia, página inexistente ou tabela com paginação. Inclui o esqueleto de carregamento.</td></tr>
-  <tr><td><code>components/user-table.tsx</code></td><td><span class="tag srv">servidor</span></td><td>Tabela com cabeçalhos clicáveis para ordenar (↑/↓) e os links "Ver" e "Editar".</td></tr>
-  <tr><td><code>components/user-pagination.tsx</code></td><td><span class="tag srv">servidor</span></td><td>"Página X de Y" e os botões Anterior/Próxima.</td></tr>
-  <tr><td><code>components/user-status-badge.tsx</code></td><td><span class="tag srv">servidor</span></td><td>Etiqueta colorida do status.</td></tr>
-  <tr><td><code>components/user-details-section.tsx</code></td><td><span class="tag srv">servidor</span></td><td>Carrega o usuário pelo id da rota e mostra os dados, com os botões Editar e Excluir.</td></tr>
-  <tr><td><code>components/user-edit-section.tsx</code></td><td><span class="tag srv">servidor</span></td><td>Carrega o usuário e entrega ao formulário a action de edição com o id já preenchido (<code>bind</code>).</td></tr>
-  <tr><td><code>components/user-form.tsx</code></td><td><span class="tag cli">cliente</span></td><td>O formulário de criação e de edição. Usa <code>useActionState</code> para enviar, mostrar "Salvando..." e exibir os erros por campo, e cria ids únicos com <code>useId</code>.</td></tr>
-  <tr><td><code>components/create-user-dialog.tsx</code></td><td><span class="tag cli">cliente</span></td><td>Botão e modal de cadastro (<code>&lt;dialog&gt;</code> nativo). Abre com o formulário em branco e fecha ao salvar, com Esc ou com um clique fora.</td></tr>
-  <tr><td><code>components/delete-user-button.tsx</code></td><td><span class="tag cli">cliente</span></td><td>Pede confirmação ao usuário e chama a action de exclusão, mostrando "Excluindo...".</td></tr>
+  <tr><th colspan="3"><code>list-users/</code>: lista paginada e ordenável</th></tr>
+  <tr><td><code>user-list-section.tsx</code></td><td><span class="tag srv">servidor</span></td><td>Lê a query string, busca a página na API e escolhe o que mostrar: lista vazia, página inexistente ou tabela com paginação. Inclui o esqueleto de carregamento. O que aparece na lista vazia vem da rota, pela prop <code>emptyAction</code>.</td></tr>
+  <tr><td><code>user-table.tsx</code></td><td><span class="tag srv">servidor</span></td><td>Tabela com cabeçalhos clicáveis para ordenar (↑/↓) e os links "Ver" e "Editar".</td></tr>
+  <tr><td><code>user-pagination.tsx</code></td><td><span class="tag srv">servidor</span></td><td>"Página X de Y" e os botões Anterior/Próxima.</td></tr>
+  <tr><td><code>list-params.ts</code></td><td><span class="tag any">ambos</span></td><td>Converte a query string (<code>?page=&amp;sortBy=&amp;sortDirection=</code>) em parâmetros seguros, com valores padrão, e gera os links de ordenação e paginação.</td></tr>
+  <tr><td><code>list-users.api.ts</code></td><td><span class="tag srv">servidor</span></td><td><code>listUsers</code>: <code>GET /api/users</code> com página e ordenação.</td></tr>
+  <tr><td><code>list-users.types.ts</code></td><td><span class="tag any">ambos</span></td><td>Tipos da listagem: <code>UserPage</code>, <code>ListUsersParams</code> e os campos de ordenação.</td></tr>
+  <tr><th colspan="3"><code>get-user/</code>: detalhes</th></tr>
+  <tr><td><code>user-details-section.tsx</code></td><td><span class="tag srv">servidor</span></td><td>Carrega o usuário pelo id da rota e mostra os dados, com o botão Editar. Os botões extras, como Excluir, vêm da rota, pela prop <code>actions</code>.</td></tr>
+  <tr><th colspan="3"><code>create-user/</code>: cadastro</th></tr>
+  <tr><td><code>create-user-dialog.tsx</code></td><td><span class="tag cli">cliente</span></td><td>Botão e modal de cadastro (<code>&lt;dialog&gt;</code> nativo). Abre com o formulário em branco e fecha ao salvar, com Esc ou com um clique fora.</td></tr>
+  <tr><td><code>create-user.action.ts</code></td><td><span class="tag act">action</span></td><td>Valida com o schema, chama a API, atualiza a lista e devolve um formulário vazio, e o modal fecha.</td></tr>
+  <tr><td><code>create-user.api.ts</code></td><td><span class="tag srv">servidor</span></td><td><code>createUser</code>: <code>POST /api/users</code>.</td></tr>
+  <tr><th colspan="3"><code>update-user/</code>: edição</th></tr>
+  <tr><td><code>user-edit-section.tsx</code></td><td><span class="tag srv">servidor</span></td><td>Carrega o usuário e entrega ao formulário a action de edição com o id já preenchido (<code>bind</code>).</td></tr>
+  <tr><td><code>update-user.action.ts</code></td><td><span class="tag act">action</span></td><td>Valida com o schema, salva e redireciona para os detalhes.</td></tr>
+  <tr><td><code>update-user.api.ts</code></td><td><span class="tag srv">servidor</span></td><td><code>updateUser</code>: <code>PUT /api/users/{id}</code>.</td></tr>
+  <tr><th colspan="3"><code>delete-user/</code>: exclusão</th></tr>
+  <tr><td><code>delete-user-button.tsx</code></td><td><span class="tag cli">cliente</span></td><td>Pede confirmação ao usuário e chama a action de exclusão, mostrando "Excluindo...".</td></tr>
+  <tr><td><code>delete-user.action.ts</code></td><td><span class="tag act">action</span></td><td>Exclui e volta para a lista. Se o usuário já não existe (404), trata como excluído.</td></tr>
+  <tr><td><code>delete-user.api.ts</code></td><td><span class="tag srv">servidor</span></td><td><code>deleteUser</code>: <code>DELETE /api/users/{id}</code>.</td></tr>
+  <tr><th colspan="3"><code>shared/</code>: usado por mais de um caso de uso</th></tr>
+  <tr><td><code>user.types.ts</code></td><td><span class="tag any">ambos</span></td><td>Tipos do contrato da API (<code>User</code>, <code>UserInput</code>, <code>UserField</code>) e os status válidos.</td></tr>
+  <tr><td><code>user.api.ts</code></td><td><span class="tag srv">servidor</span></td><td>O endereço do recurso (<code>USERS_PATH</code> e <code>userPath(id)</code>), <code>getUser</code> e <code>loadUserOrNotFound</code>, que carrega um usuário para uma página e chama <code>notFound()</code> se a API responder 400 ou 404. Usado pelos detalhes e pela edição.</td></tr>
+  <tr><td><code>status-labels.ts</code></td><td><span class="tag any">ambos</span></td><td>Rótulos do status ("Ativo"/"Inativo"), usados pela tabela, pelos detalhes e pelo formulário.</td></tr>
+  <tr><td><code>user-status-badge.tsx</code></td><td><span class="tag srv">servidor</span></td><td>Etiqueta colorida do status, usada pela tabela e pelos detalhes.</td></tr>
+  <tr><td><code>user-form/user-form.tsx</code></td><td><span class="tag cli">cliente</span></td><td>O formulário de cadastro e de edição. Usa <code>useActionState</code> para enviar, mostrar "Salvando..." e exibir os erros por campo, e cria ids únicos com <code>useId</code>.</td></tr>
+  <tr><td><code>user-form/user-form.schema.ts</code></td><td><span class="tag any">ambos</span></td><td>Schema <strong>Zod</strong> do formulário, como a documentação do Next recomenda para validar Server Actions. Repete as regras básicas da API (nome até 150, e-mail, CPF, status) para responder antes da requisição. O sufixo <code>.schema</code> evita confusão com o componente <code>user-form.tsx</code>.</td></tr>
+  <tr><td><code>user-form/user-form.state.ts</code></td><td><span class="tag any">ambos</span></td><td>O formato do estado do formulário e a tradução dos erros da API (400, 404 e 409) para mensagens por campo em português.</td></tr>
 </table>
+<div class="box tip"><b class="lbl">Casos de uso não se importam</b>
+Um caso de uso importa só os próprios arquivos e os de <code>shared/</code>, e o ESLint garante isso. Quando uma tela junta dois casos de uso, quem monta é a rota: <code>/users</code> passa o modal de cadastro para a lista vazia (<code>emptyAction</code>), e <code>/users/[id]</code> passa o botão de exclusão para os detalhes (<code>actions</code>). Assim, cada pasta pode ser lida, alterada ou removida sem efeito nas outras.</div>
 
 <h3>Compartilhado: <code>src/shared</code></h3>
 <table>
@@ -298,6 +311,7 @@ Se a interface passar a chamar a API direto do navegador com tokens que precisem
   <tr><td>Servidor do Next como BFF</td><td>A URL da API fica privada, a API não precisa de CORS, e os erros chegam ao usuário já traduzidos.</td></tr>
   <tr><td>Validação também no frontend</td><td>Retorno imediato e em português. A API continua sendo a fonte da verdade, e o frontend repete só as regras básicas.</td></tr>
   <tr><td>Feature com <code>index.ts</code> garantido pelo ESLint</td><td>As rotas dependem só da "porta da frente" da feature, e os arquivos internos podem ser reorganizados livremente. A regra de lint transforma a convenção em verificação automática.</td></tr>
+  <tr><td>Uma pasta por caso de uso, sem importações entre elas</td><td>Para entender ou mudar um fluxo, basta abrir uma pasta. A composição de casos de uso numa mesma tela fica explícita nas rotas, e o ESLint impede dependências escondidas entre as pastas.</td></tr>
   <tr><td>Zod para validar o formulário</td><td>É o que a documentação do Next recomenda para Server Actions. O schema declara as regras num lugar só, e a regra de e-mail é a do HTML5, permissiva, para o frontend nunca recusar um e-mail que a API aceitaria.</td></tr>
   <tr><td><code>&lt;dialog&gt;</code> nativo no cadastro</td><td>Acessibilidade de graça (foco preso, Esc, fundo inativo), sem biblioteca de modal.</td></tr>
   <tr><td><code>noValidate</code> no formulário</td><td>Todas as mensagens vêm da mesma validação, em português, em vez dos balões nativos do navegador, que variam de um navegador para outro.</td></tr>
