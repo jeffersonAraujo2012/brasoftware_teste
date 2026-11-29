@@ -75,7 +75,7 @@
   <rect x="212" y="103" width="128" height="58" rx="6" fill="#fff" stroke="#9db4ec"/>
   <text x="276" y="122" text-anchor="middle" font-size="10" font-weight="600" fill="#1d2433">Server Components</text>
   <text x="276" y="137" text-anchor="middle" font-size="9" fill="#5b6475">leituras: lista,</text>
-  <text x="276" y="150" text-anchor="middle" font-size="9" fill="#5b6475">detalhes, edição</text>
+  <text x="276" y="150" text-anchor="middle" font-size="9" fill="#5b6475">e detalhes</text>
   <rect x="350" y="103" width="128" height="58" rx="6" fill="#efe9fb" stroke="#b9a3e6"/>
   <text x="414" y="122" text-anchor="middle" font-size="10" font-weight="600" fill="#1d2433">Server Actions</text>
   <text x="414" y="137" text-anchor="middle" font-size="9" fill="#5b6475">escritas: criar,</text>
@@ -154,9 +154,8 @@
   <tr><td><code>page.tsx</code></td><td><span class="tag srv">servidor</span></td><td>Raiz <code>/</code>: só redireciona para <code>/users</code>.</td></tr>
   <tr><td><code>not-found.tsx</code></td><td><span class="tag srv">servidor</span></td><td>Página 404, mostrada quando o código chama <code>notFound()</code> (usuário inexistente ou id inválido).</td></tr>
   <tr><td><code>globals.css</code></td><td>—</td><td>Importa o Tailwind e define a fonte do sistema.</td></tr>
-  <tr><td><code>users/page.tsx</code></td><td><span class="tag srv">servidor</span></td><td><code>/users</code>: cabeçalho, botão do modal de cadastro e a lista dentro de um <code>&lt;Suspense&gt;</code>.</td></tr>
-  <tr><td><code>users/[id]/page.tsx</code></td><td><span class="tag srv">servidor</span></td><td><code>/users/:id</code>: os detalhes, dentro de um <code>&lt;Suspense&gt;</code>.</td></tr>
-  <tr><td><code>users/[id]/edit/page.tsx</code></td><td><span class="tag srv">servidor</span></td><td><code>/users/:id/edit</code>: o formulário de edição, dentro de um <code>&lt;Suspense&gt;</code>.</td></tr>
+  <tr><td><code>users/page.tsx</code></td><td><span class="tag srv">servidor</span></td><td><code>/users</code>: cabeçalho, botão do modal de cadastro e a lista dentro de um <code>&lt;Suspense&gt;</code>, com o modal de edição em cada linha.</td></tr>
+  <tr><td><code>users/[id]/page.tsx</code></td><td><span class="tag srv">servidor</span></td><td><code>/users/:id</code>: os detalhes, dentro de um <code>&lt;Suspense&gt;</code>, com os botões Editar (modal) e Excluir.</td></tr>
   <tr><td><code>users/error.tsx</code></td><td><span class="tag cli">cliente</span></td><td>Error boundary de <code>/users</code>: quando a API falha de forma inesperada, mostra "Não foi possível falar com a API" e o botão <em>Tentar novamente</em> (<code>retry()</code>).</td></tr>
 </table>
 
@@ -166,21 +165,22 @@
   <tr><th style="width:36%">Arquivo</th><th style="width:9%">Roda em</th><th>Responsabilidade</th></tr>
   <tr><td><code>index.ts</code></td><td>—</td><td>A "porta da frente" da feature: exporta só o que as rotas usam. Os arquivos internos podem mudar sem afetar as rotas, e o ESLint (<code>no-restricted-imports</code>) impede importá-los de fora.</td></tr>
   <tr><th colspan="3"><code>list-users/</code>: lista paginada e ordenável</th></tr>
-  <tr><td><code>user-list-section.tsx</code></td><td><span class="tag srv">servidor</span></td><td>Lê a query string, busca a página na API e escolhe o que mostrar: lista vazia, página inexistente ou tabela com paginação. Inclui o esqueleto de carregamento. O que aparece na lista vazia vem da rota, pela prop <code>emptyAction</code>.</td></tr>
-  <tr><td><code>user-table.tsx</code></td><td><span class="tag srv">servidor</span></td><td>Tabela com cabeçalhos clicáveis para ordenar (↑/↓) e os links "Ver" e "Editar".</td></tr>
+  <tr><td><code>user-list-section.tsx</code></td><td><span class="tag srv">servidor</span></td><td>Lê a query string, busca a página na API e escolhe o que mostrar: lista vazia, página inexistente ou tabela com paginação. Inclui o esqueleto de carregamento. O que aparece na lista vazia e as ações extras de cada linha vêm da rota, pelas props <code>emptyAction</code> e <code>rowActions</code>.</td></tr>
+  <tr><td><code>user-table.tsx</code></td><td><span class="tag srv">servidor</span></td><td>Tabela com cabeçalhos clicáveis para ordenar (↑/↓) e o link "Ver". As outras ações da linha, como o botão Editar, vêm da rota, pela prop <code>rowActions</code>.</td></tr>
   <tr><td><code>user-pagination.tsx</code></td><td><span class="tag srv">servidor</span></td><td>"Página X de Y" e os botões Anterior/Próxima.</td></tr>
   <tr><td><code>list-params.ts</code></td><td><span class="tag any">ambos</span></td><td>Converte a query string (<code>?page=&amp;sortBy=&amp;sortDirection=</code>) em parâmetros seguros, com valores padrão, e gera os links de ordenação e paginação.</td></tr>
   <tr><td><code>list-users.api.ts</code></td><td><span class="tag srv">servidor</span></td><td><code>listUsers</code>: <code>GET /api/users</code> com página e ordenação.</td></tr>
   <tr><td><code>list-users.types.ts</code></td><td><span class="tag any">ambos</span></td><td>Tipos da listagem: <code>UserPage</code>, <code>ListUsersParams</code> e os campos de ordenação.</td></tr>
   <tr><th colspan="3"><code>get-user/</code>: detalhes</th></tr>
-  <tr><td><code>user-details-section.tsx</code></td><td><span class="tag srv">servidor</span></td><td>Carrega o usuário pelo id da rota e mostra os dados, com o botão Editar. Os botões extras, como Excluir, vêm da rota, pela prop <code>actions</code>.</td></tr>
+  <tr><td><code>user-details-section.tsx</code></td><td><span class="tag srv">servidor</span></td><td>Carrega o usuário pelo id da rota e mostra os dados. Os botões do cabeçalho, Editar e Excluir, vêm da rota, pela prop <code>actions</code>.</td></tr>
+  <tr><td><code>get-user.api.ts</code></td><td><span class="tag srv">servidor</span></td><td><code>getUser</code> (<code>GET /api/users/{id}</code>) e <code>loadUserOrNotFound</code>, que chama <code>notFound()</code> se a API responder 400 ou 404, e a página mostra o 404.</td></tr>
   <tr><th colspan="3"><code>create-user/</code>: cadastro</th></tr>
   <tr><td><code>create-user-dialog.tsx</code></td><td><span class="tag cli">cliente</span></td><td>Botão e modal de cadastro (<code>&lt;dialog&gt;</code> nativo). Abre com o formulário em branco e fecha ao salvar, com Esc ou com um clique fora.</td></tr>
   <tr><td><code>create-user.action.ts</code></td><td><span class="tag act">action</span></td><td>Valida com o schema, chama a API, atualiza a lista e devolve um formulário vazio, e o modal fecha.</td></tr>
   <tr><td><code>create-user.api.ts</code></td><td><span class="tag srv">servidor</span></td><td><code>createUser</code>: <code>POST /api/users</code>.</td></tr>
   <tr><th colspan="3"><code>update-user/</code>: edição</th></tr>
-  <tr><td><code>user-edit-section.tsx</code></td><td><span class="tag srv">servidor</span></td><td>Carrega o usuário e entrega ao formulário a action de edição com o id já preenchido (<code>bind</code>).</td></tr>
-  <tr><td><code>update-user.action.ts</code></td><td><span class="tag act">action</span></td><td>Valida com o schema, salva e redireciona para os detalhes.</td></tr>
+  <tr><td><code>edit-user-dialog.tsx</code></td><td><span class="tag cli">cliente</span></td><td>Botão Editar e modal de edição, usados em cada linha da lista e no cabeçalho dos detalhes. Abre com os dados do usuário e fecha ao salvar. A página recarrega, e a próxima abertura já mostra os dados novos.</td></tr>
+  <tr><td><code>update-user.action.ts</code></td><td><span class="tag act">action</span></td><td>Valida com o schema, salva, atualiza a lista e os detalhes e devolve o id salvo, e o modal fecha.</td></tr>
   <tr><td><code>update-user.api.ts</code></td><td><span class="tag srv">servidor</span></td><td><code>updateUser</code>: <code>PUT /api/users/{id}</code>.</td></tr>
   <tr><th colspan="3"><code>delete-user/</code>: exclusão</th></tr>
   <tr><td><code>delete-user-button.tsx</code></td><td><span class="tag cli">cliente</span></td><td>Pede confirmação ao usuário e chama a action de exclusão, mostrando "Excluindo...".</td></tr>
@@ -188,7 +188,7 @@
   <tr><td><code>delete-user.api.ts</code></td><td><span class="tag srv">servidor</span></td><td><code>deleteUser</code>: <code>DELETE /api/users/{id}</code>.</td></tr>
   <tr><th colspan="3"><code>shared/</code>: usado por mais de um caso de uso</th></tr>
   <tr><td><code>user.types.ts</code></td><td><span class="tag any">ambos</span></td><td>Tipos do contrato da API (<code>User</code>, <code>UserInput</code>, <code>UserField</code>) e os status válidos.</td></tr>
-  <tr><td><code>user.api.ts</code></td><td><span class="tag srv">servidor</span></td><td>O endereço do recurso (<code>USERS_PATH</code> e <code>userPath(id)</code>), <code>getUser</code> e <code>loadUserOrNotFound</code>, que carrega um usuário para uma página e chama <code>notFound()</code> se a API responder 400 ou 404. Usado pelos detalhes e pela edição.</td></tr>
+  <tr><td><code>user.api.ts</code></td><td><span class="tag srv">servidor</span></td><td>O endereço do recurso na API (<code>USERS_PATH</code> e <code>userPath(id)</code>), usado pelas chamadas de todos os casos de uso.</td></tr>
   <tr><td><code>status-labels.ts</code></td><td><span class="tag any">ambos</span></td><td>Rótulos do status ("Ativo"/"Inativo"), usados pela tabela, pelos detalhes e pelo formulário.</td></tr>
   <tr><td><code>user-status-badge.tsx</code></td><td><span class="tag srv">servidor</span></td><td>Etiqueta colorida do status, usada pela tabela e pelos detalhes.</td></tr>
   <tr><td><code>user-form/user-form.tsx</code></td><td><span class="tag cli">cliente</span></td><td>O formulário de cadastro e de edição. Usa <code>useActionState</code> para enviar, mostrar "Salvando..." e exibir os erros por campo, e cria ids únicos com <code>useId</code>.</td></tr>
@@ -196,17 +196,19 @@
   <tr><td><code>user-form/user-form.state.ts</code></td><td><span class="tag any">ambos</span></td><td>O formato do estado do formulário e a tradução dos erros da API (400, 404 e 409) para mensagens por campo em português.</td></tr>
 </table>
 <div class="box tip"><b class="lbl">Casos de uso não se importam</b>
-Um caso de uso importa só os próprios arquivos e os de <code>shared/</code>, e o ESLint garante isso. Quando uma tela junta dois casos de uso, quem monta é a rota: <code>/users</code> passa o modal de cadastro para a lista vazia (<code>emptyAction</code>), e <code>/users/[id]</code> passa o botão de exclusão para os detalhes (<code>actions</code>). Assim, cada pasta pode ser lida, alterada ou removida sem efeito nas outras.</div>
+Um caso de uso importa só os próprios arquivos e os de <code>shared/</code>, e o ESLint garante isso. Quando uma tela junta dois casos de uso, quem monta é a rota: <code>/users</code> passa o modal de cadastro para a lista vazia (<code>emptyAction</code>) e o modal de edição para cada linha da tabela (<code>rowActions</code>), e <code>/users/[id]</code> passa os botões de edição e de exclusão para os detalhes (<code>actions</code>). Assim, cada pasta pode ser lida, alterada ou removida sem efeito nas outras.</div>
 
 <h3>Compartilhado: <code>src/shared</code></h3>
 <table>
   <tr><th style="width:36%">Arquivo</th><th style="width:9%">Roda em</th><th>Responsabilidade</th></tr>
   <tr><td><code>api/api-client.ts</code></td><td><span class="tag srv">servidor</span></td><td>A função <code>apiRequest</code>: monta a URL com <code>API_BASE_URL</code>, envia JSON, lê a resposta e lança um <code>ApiError</code> quando o status não é 2xx.</td></tr>
   <tr><td><code>api/problem-details.ts</code></td><td><span class="tag any">ambos</span></td><td>O tipo do erro da API (<code>application/problem+json</code>) e a classe <code>ApiError</code>.</td></tr>
-  <tr><td><code>components/button-styles.ts</code></td><td><span class="tag any">ambos</span></td><td>As classes Tailwind dos botões (primário, secundário e perigo), aplicadas tanto em <code>&lt;button&gt;</code> quanto em <code>&lt;Link&gt;</code>.</td></tr>
+  <tr><td><code>components/button-styles.ts</code></td><td><span class="tag any">ambos</span></td><td>As classes Tailwind dos botões (primário, secundário, perigo e link), aplicadas tanto em <code>&lt;button&gt;</code> quanto em <code>&lt;Link&gt;</code>.</td></tr>
+  <tr><td><code>components/form-dialog.tsx</code></td><td><span class="tag cli">cliente</span></td><td>O modal de formulário, com o <code>&lt;dialog&gt;</code> nativo: o botão que abre, o título e o conteúdo, que recebe a função <code>close</code>. Remonta o conteúdo a cada abertura. É usado pelo cadastro e pela edição.</td></tr>
+  <tr><td><code>components/cpf-input.tsx</code></td><td><span class="tag cli">cliente</span></td><td>O campo de CPF: aceita só dígitos, até 11, e aplica a máscara <code>000.000.000-00</code> enquanto se digita ou cola, mantendo o cursor no lugar.</td></tr>
   <tr><td><code>components/page-header.tsx</code></td><td><span class="tag srv">servidor</span></td><td>Título, descrição e área de botões no topo das páginas.</td></tr>
   <tr><td><code>types/pagination.ts</code></td><td><span class="tag any">ambos</span></td><td><code>PaginatedResponse&lt;T&gt;</code>, o formato de toda lista paginada da API, e <code>SortDirection</code>. Na feature, <code>UserPage</code> é <code>PaginatedResponse&lt;User&gt;</code>.</td></tr>
-  <tr><td><code>utils/cpf.ts</code></td><td><span class="tag any">ambos</span></td><td>Validação do CPF com a mesma regra do backend (dígitos verificadores) e formatação <code>000.000.000-00</code>. Está em <code>shared</code> porque CPF não é assunto só de usuários.</td></tr>
+  <tr><td><code>utils/cpf.ts</code></td><td><span class="tag any">ambos</span></td><td>Validação do CPF com a mesma regra do backend (dígitos verificadores) e formatação <code>000.000.000-00</code>, inclusive a máscara parcial usada enquanto se digita (<code>maskCpf</code>). Está em <code>shared</code> porque CPF não é assunto só de usuários.</td></tr>
   <tr><td><code>utils/format-date.ts</code></td><td><span class="tag any">ambos</span></td><td>Data e hora no horário de Brasília (a API devolve UTC).</td></tr>
 </table>
 
@@ -313,7 +315,7 @@ Se a interface passar a chamar a API direto do navegador com tokens que precisem
   <tr><td>Feature com <code>index.ts</code> garantido pelo ESLint</td><td>As rotas dependem só da "porta da frente" da feature, e os arquivos internos podem ser reorganizados livremente. A regra de lint transforma a convenção em verificação automática.</td></tr>
   <tr><td>Uma pasta por caso de uso, sem importações entre elas</td><td>Para entender ou mudar um fluxo, basta abrir uma pasta. A composição de casos de uso numa mesma tela fica explícita nas rotas, e o ESLint impede dependências escondidas entre as pastas.</td></tr>
   <tr><td>Zod para validar o formulário</td><td>É o que a documentação do Next recomenda para Server Actions. O schema declara as regras num lugar só, e a regra de e-mail é a do HTML5, permissiva, para o frontend nunca recusar um e-mail que a API aceitaria.</td></tr>
-  <tr><td><code>&lt;dialog&gt;</code> nativo no cadastro</td><td>Acessibilidade de graça (foco preso, Esc, fundo inativo), sem biblioteca de modal.</td></tr>
+  <tr><td><code>&lt;dialog&gt;</code> nativo no cadastro e na edição</td><td>Acessibilidade de graça (foco preso, Esc, fundo inativo), sem biblioteca de modal. Os dois modais usam o mesmo <code>FormDialog</code>.</td></tr>
   <tr><td><code>noValidate</code> no formulário</td><td>Todas as mensagens vêm da mesma validação, em português, em vez dos balões nativos do navegador, que variam de um navegador para outro.</td></tr>
 </table>
 <p><strong>Evoluções naturais:</strong> testes automatizados (Vitest para a validação e a tradução de erros, Playwright de ponta a ponta), autenticação verificada em cada Server Action (que pode ser chamada por um POST direto), uma notificação de "usuário cadastrado" após fechar o modal e busca por nome na lista.</p>
