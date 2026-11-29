@@ -14,8 +14,12 @@ internal sealed class CreateUserCommandHandler(IUserRepository repository, TimeP
         var now = timeProvider.GetUtcNow().UtcDateTime;
         // Match the precision persisted by PostgreSQL so reads preserve the creation response.
         var createdAt = now.AddTicks(-(now.Ticks % TimeSpan.TicksPerMicrosecond));
-        var user = User.Create(request.FullName!, Email.Create(request.Email),
-            Cpf.Create(request.Cpf), createdAt, request.Status!.Value);
+        var user = User.Create(
+            request.FullName!,
+            Email.Create(request.Email),
+            Cpf.Create(request.Cpf),
+            createdAt,
+            request.Status!.Value);
         await repository.AddAsync(user, cancellationToken);
         return UserDto.FromEntity(user);
     }
