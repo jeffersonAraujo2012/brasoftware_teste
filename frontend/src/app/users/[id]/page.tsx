@@ -1,12 +1,17 @@
 import { Suspense } from "react";
-import { DeleteUserButton, UserDetailsSection } from "@/features/users";
+import { DeleteUserButton, EditUserDialog, UserDetailsSection } from "@/features/users";
 
 export default function UserPage({ params }: PageProps<"/users/[id]">) {
   return (
     <Suspense fallback={<p className="text-slate-500">Carregando usuário...</p>}>
       <UserDetailsSection
         params={params}
-        actions={(user) => <DeleteUserButton userId={user.id} userName={user.fullName} />}
+        actions={(user) => (
+          <>
+            <EditUserDialog user={user} triggerStyle="button" />
+            <DeleteUserButton userId={user.id} userName={user.fullName} />
+          </>
+        )}
       />
     </Suspense>
   );

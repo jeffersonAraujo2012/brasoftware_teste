@@ -3,5 +3,5 @@
 export { UserListSection, UserListSkeleton } from "./list-users/user-list-section";
 export { UserDetailsSection } from "./get-user/user-details-section";
 export { CreateUserDialog } from "./create-user/create-user-dialog";
-export { UserEditSection } from "./update-user/user-edit-section";
+export { EditUserDialog } from "./update-user/edit-user-dialog";
 export { DeleteUserButton } from "./delete-user/delete-user-button";
