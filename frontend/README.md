@@ -34,6 +34,8 @@ Os arquivos levam um sufixo com o papel deles quando isso evita nomes repetidos,
 
 Pré-requisitos: Node.js 24 e a API em execução (veja o `README.md` da raiz).
 
+O `docker compose up` da raiz já sobe a interface num container. Para rodá-la com `npm run dev`, pare antes esse container com `docker compose stop frontend`, porque os dois usam a porta 3000.
+
 ```bash
 cd frontend
 cp .env.example .env.local   # ajuste API_BASE_URL se a API usar outra porta
