@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { CreateUserDialog, UserListSection, UserListSkeleton } from "@/modules/users";
+import { CreateUserDialog, UserListSection, UserListSkeleton } from "@/features/users";
 import { PageHeader } from "@/shared/components/page-header";
 
 export default function UsersPage({ searchParams }: PageProps<"/users">) {

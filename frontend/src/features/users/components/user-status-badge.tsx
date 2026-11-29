@@ -1,5 +1,5 @@
 import type { UserStatus } from "../types/user";
-import { STATUS_LABELS } from "../utils/format";
+import { STATUS_LABELS } from "../utils/status-labels";
 
 const STATUS_STYLES: Record<UserStatus, string> = {
   active: "bg-emerald-50 text-emerald-700 ring-emerald-600/20",

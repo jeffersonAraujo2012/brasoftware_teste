@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { UserEditSection } from "@/modules/users";
+import { UserEditSection } from "@/features/users";
 
 export default function EditUserPage({ params }: PageProps<"/users/[id]/edit">) {
   return (

@@ -1,6 +1,6 @@
 import { PageHeader } from "@/shared/components/page-header";
-import { updateUserAction } from "../actions/user-actions";
-import { initialFormState } from "../actions/user-form-state";
+import { updateUserAction } from "../actions/update-user.action";
+import { initialFormState } from "../actions/form-state";
 import { loadUserOrNotFound } from "../api/load-user";
 import { UserForm } from "./user-form";
 

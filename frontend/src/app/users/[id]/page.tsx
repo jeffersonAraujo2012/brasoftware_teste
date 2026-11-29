@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { UserDetailsSection } from "@/modules/users";
+import { UserDetailsSection } from "@/features/users";
 
 export default function UserPage({ params }: PageProps<"/users/[id]">) {
   return (

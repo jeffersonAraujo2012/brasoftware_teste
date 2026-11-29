@@ -2,8 +2,8 @@
 
 import { useCallback, useId, useRef, useState } from "react";
 import { buttonStyles } from "@/shared/components/button-styles";
-import { createUserAction } from "../actions/user-actions";
-import { initialFormState } from "../actions/user-form-state";
+import { createUserAction } from "../actions/create-user.action";
+import { initialFormState } from "../actions/form-state";
 import { UserForm } from "./user-form";
 
 type CreateUserDialogProps = {

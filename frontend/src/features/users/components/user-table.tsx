@@ -1,7 +1,7 @@
 import Link from "next/link";
+import { formatCpf } from "@/shared/utils/cpf";
+import { formatDateTime } from "@/shared/utils/format-date";
 import type { ListUsersParams, User, UserSortField } from "../types/user";
-import { formatCpf } from "../utils/cpf";
-import { formatDateTime } from "../utils/format";
 import { listHref, toggledDirection } from "../utils/list-params";
 import { UserStatusBadge } from "./user-status-badge";
 

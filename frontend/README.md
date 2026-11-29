@@ -12,16 +12,19 @@ O navegador nunca chama a API diretamente. As páginas buscam os dados no servid
 
 ## Estrutura
 
-O código segue uma organização modular: as rotas em `src/app` só montam as telas, e cada assunto tem um módulo próprio em `src/modules`.
+O código segue uma organização por funcionalidade: as rotas em `src/app` só montam as telas, cada assunto tem sua pasta em `src/features`, e o que serve a mais de um assunto fica em `src/shared`.
 
 - `src/app` contém as rotas do App Router: `/users` (lista e cadastro, que abre num modal), `/users/[id]` (detalhes e exclusão) e `/users/[id]/edit` (edição), além do layout, da página 404 e da página de erro.
-- `src/modules/users` contém tudo o que é específico de usuários. As rotas importam o módulo por `src/modules/users/index.ts`.
+- `src/features/users` contém tudo o que é específico de usuários.
+  - `index.ts` é o contrato público da feature: é o único arquivo que pode ser importado de fora dela.
   - `api/` chama a API (só no servidor).
-  - `actions/` tem as Server Actions de cadastro, edição e exclusão e o estado dos formulários.
+  - `actions/` tem uma Server Action por caso de uso (`create-user.action.ts`, `update-user.action.ts` e `delete-user.action.ts`) e o estado dos formulários (`form-state.ts`).
   - `components/` tem a tabela, a paginação, o formulário, o modal de cadastro, os detalhes e o botão de exclusão.
-  - `validation/` tem a validação do formulário, que repete as regras básicas da API para responder antes da requisição. A API continua sendo a fonte da verdade.
-  - `types/` e `utils/` têm os tipos do contrato e as funções de CPF, data e parâmetros da lista.
-- `src/shared` contém o que serve a qualquer módulo: o cliente HTTP da API e componentes visuais comuns.
+  - `schemas/` tem o schema Zod do formulário, que repete as regras básicas da API para responder antes da requisição. A API continua sendo a fonte da verdade.
+  - `types/` tem os tipos do contrato, e `utils/` tem os parâmetros da lista e os rótulos do status.
+- `src/shared` contém o que não pertence a uma feature: o cliente HTTP da API (`api/`), componentes visuais comuns (`components/`), o tipo genérico de lista paginada (`types/`) e as funções de CPF e de data (`utils/`).
+
+Os arquivos levam um sufixo com o papel deles quando isso evita nomes repetidos, como `user-form.schema.ts` ao lado do componente `user-form.tsx`. O ESLint bloqueia importações de arquivos internos de uma feature, como `@/features/users/components/user-table`. De fora da feature, importe sempre por `@/features/users`.
 
 ## Executar localmente
 

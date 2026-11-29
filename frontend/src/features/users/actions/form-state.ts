@@ -1,6 +1,6 @@
 import { ApiError } from "@/shared/api/problem-details";
+import { FIELD_MESSAGES, type UserFieldErrors, type UserFormValues } from "../schemas/user-form.schema";
 import { USER_STATUSES, type User, type UserField } from "../types/user";
-import { FIELD_MESSAGES, type UserFieldErrors, type UserFormValues } from "../validation/user-form";
 
 // What the form needs to render after a submit: the typed values and why they were rejected,
 // or, when the action keeps the user on the page, the id of the user it saved.

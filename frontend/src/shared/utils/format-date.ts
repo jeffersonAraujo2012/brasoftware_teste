@@ -1,10 +1,3 @@
-import type { UserStatus } from "../types/user";
-
-export const STATUS_LABELS: Record<UserStatus, string> = {
-  active: "Ativo",
-  inactive: "Inativo",
-};
-
 const dateTimeFormatter = new Intl.DateTimeFormat("pt-BR", {
   dateStyle: "short",
   timeStyle: "short",

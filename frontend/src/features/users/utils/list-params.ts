@@ -1,4 +1,5 @@
-import { USER_SORT_FIELDS, type ListUsersParams, type SortDirection, type UserSortField } from "../types/user";
+import type { SortDirection } from "@/shared/types/pagination";
+import { USER_SORT_FIELDS, type ListUsersParams, type UserSortField } from "../types/user";
 
 export const DEFAULT_LIST_PARAMS: ListUsersParams = {
   page: 1,

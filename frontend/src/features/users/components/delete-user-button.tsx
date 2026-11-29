@@ -2,7 +2,7 @@
 
 import { useFormStatus } from "react-dom";
 import { buttonStyles } from "@/shared/components/button-styles";
-import { deleteUserAction } from "../actions/user-actions";
+import { deleteUserAction } from "../actions/delete-user.action";
 
 type DeleteUserButtonProps = {
   userId: number;

@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { buttonStyles } from "@/shared/components/button-styles";
 import { PageHeader } from "@/shared/components/page-header";
+import { formatCpf } from "@/shared/utils/cpf";
+import { formatDateTime } from "@/shared/utils/format-date";
 import { loadUserOrNotFound } from "../api/load-user";
-import { formatCpf } from "../utils/cpf";
-import { formatDateTime } from "../utils/format";
 import { DeleteUserButton } from "./delete-user-button";
 import { UserStatusBadge } from "./user-status-badge";
 
