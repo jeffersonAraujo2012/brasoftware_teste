@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { formatCpf } from "@/shared/utils/cpf";
 import { formatDateTime } from "@/shared/utils/format-date";
-import type { ListUsersParams, User, UserSortField } from "../types/user";
-import { listHref, toggledDirection } from "../utils/list-params";
-import { UserStatusBadge } from "./user-status-badge";
+import type { User } from "../shared/user.types";
+import type { ListUsersParams, UserSortField } from "./list-users.types";
+import { listHref, toggledDirection } from "./list-params";
+import { UserStatusBadge } from "../shared/user-status-badge";
 
 const COLUMNS: { field: UserSortField; label: string }[] = [
   { field: "fullName", label: "Nome" },

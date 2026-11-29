@@ -11,7 +11,10 @@ export default function UsersPage({ searchParams }: PageProps<"/users">) {
         actions={<CreateUserDialog />}
       />
       <Suspense fallback={<UserListSkeleton />}>
-        <UserListSection searchParams={searchParams} />
+        <UserListSection
+          searchParams={searchParams}
+          emptyAction={<CreateUserDialog triggerLabel="Cadastrar o primeiro usuário" triggerStyle="link" />}
+        />
       </Suspense>
     </>
   );

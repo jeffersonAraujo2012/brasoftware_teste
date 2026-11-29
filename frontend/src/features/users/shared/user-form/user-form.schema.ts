@@ -1,6 +1,6 @@
-import { z } from "zod";
+import { z as zod } from "zod";
 import { isValidCpf } from "@/shared/utils/cpf";
-import { USER_STATUSES, type UserField, type UserInput } from "../types/user";
+import { USER_STATUSES, type UserField, type UserInput } from "../user.types";
 
 // Mirrors the API limits so the form can answer before the request; the API stays the source of truth.
 export const MAX_FULL_NAME_LENGTH = 150;
@@ -16,19 +16,19 @@ export const FIELD_MESSAGES: Record<UserField, string> = {
 export type UserFormValues = Record<UserField, string>;
 export type UserFieldErrors = Partial<Record<UserField, string>>;
 
-export const userFormSchema = z.object({
-  fullName: z
+export const userFormSchema = zod.object({
+  fullName: zod
     .string()
     .min(1, FIELD_MESSAGES.fullName)
     .max(MAX_FULL_NAME_LENGTH, FIELD_MESSAGES.fullName),
   // The HTML5 rule is permissive on purpose: the form must not reject an address the API accepts.
-  email: z
+  email: zod
     .string()
     .max(MAX_EMAIL_LENGTH, FIELD_MESSAGES.email)
-    .pipe(z.email({ pattern: z.regexes.html5Email, error: FIELD_MESSAGES.email })),
-  cpf: z.string().refine(isValidCpf, FIELD_MESSAGES.cpf),
-  status: z.enum(USER_STATUSES, { error: FIELD_MESSAGES.status }),
-}) satisfies z.ZodType<UserInput>;
+    .pipe(zod.email({ pattern: zod.regexes.html5Email, error: FIELD_MESSAGES.email })),
+  cpf: zod.string().refine(isValidCpf, FIELD_MESSAGES.cpf),
+  status: zod.enum(USER_STATUSES, { error: FIELD_MESSAGES.status }),
+}) satisfies zod.ZodType<UserInput>;
 
 export type UserFormResult =
   | { success: true; data: UserInput }
@@ -47,7 +47,7 @@ export function parseUserForm(values: UserFormValues): UserFormResult {
   }
 
   const fieldErrors: UserFieldErrors = {};
-  for (const [field, messages] of Object.entries(z.flattenError(result.error).fieldErrors)) {
+  for (const [field, messages] of Object.entries(zod.flattenError(result.error).fieldErrors)) {
     fieldErrors[field as UserField] = (messages as string[])[0];
   }
 

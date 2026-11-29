@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { buttonStyles } from "@/shared/components/button-styles";
-import type { ListUsersParams, UserPage } from "../types/user";
-import { listHref } from "../utils/list-params";
+import type { ListUsersParams, UserPage } from "./list-users.types";
+import { listHref } from "./list-params";
 
 type UserPaginationProps = {
   page: UserPage;

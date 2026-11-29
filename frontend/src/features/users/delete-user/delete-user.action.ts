@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ApiError } from "@/shared/api/problem-details";
-import { deleteUser } from "../api/users-api";
+import { deleteUser } from "./delete-user.api";
 
 // This PoC has no authentication. In production every action must check who is calling,
 // because Server Actions can be invoked by a direct POST.

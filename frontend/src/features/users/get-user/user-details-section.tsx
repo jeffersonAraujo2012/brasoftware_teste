@@ -1,17 +1,20 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { buttonStyles } from "@/shared/components/button-styles";
 import { PageHeader } from "@/shared/components/page-header";
 import { formatCpf } from "@/shared/utils/cpf";
 import { formatDateTime } from "@/shared/utils/format-date";
-import { loadUserOrNotFound } from "../api/load-user";
-import { DeleteUserButton } from "./delete-user-button";
-import { UserStatusBadge } from "./user-status-badge";
+import { loadUserOrNotFound } from "../shared/user.api";
+import type { User } from "../shared/user.types";
+import { UserStatusBadge } from "../shared/user-status-badge";
 
 type UserDetailsSectionProps = {
   params: Promise<{ id: string }>;
+  // Extra header actions for the loaded user, such as deleting it. The page decides what they are.
+  actions?: (user: User) => ReactNode;
 };
 
-export async function UserDetailsSection({ params }: UserDetailsSectionProps) {
+export async function UserDetailsSection({ params, actions }: UserDetailsSectionProps) {
   const { id } = await params;
   const user = await loadUserOrNotFound(id);
 
@@ -25,7 +28,7 @@ export async function UserDetailsSection({ params }: UserDetailsSectionProps) {
             <Link href={`/users/${user.id}/edit`} className={buttonStyles.secondary}>
               Editar
             </Link>
-            <DeleteUserButton userId={user.id} userName={user.fullName} />
+            {actions?.(user)}
           </>
         }
       />

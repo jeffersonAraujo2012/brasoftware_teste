@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { useActionState, useEffect, useId } from "react";
 import { buttonStyles } from "@/shared/components/button-styles";
-import type { UserFormState } from "../actions/form-state";
-import { USER_STATUSES, type UserField } from "../types/user";
-import { STATUS_LABELS } from "../utils/status-labels";
-import { MAX_EMAIL_LENGTH, MAX_FULL_NAME_LENGTH } from "../schemas/user-form.schema";
+import type { UserFormState } from "./user-form.state";
+import { USER_STATUSES, type UserField } from "../user.types";
+import { STATUS_LABELS } from "../status-labels";
+import { MAX_EMAIL_LENGTH, MAX_FULL_NAME_LENGTH } from "./user-form.schema";
 
 // A page form cancels by navigating; a dialog form cancels by closing itself.
 type CancelBehavior = { href: string } | { onCancel: () => void };

@@ -1,27 +1,23 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { ApiError } from "@/shared/api/problem-details";
-import { updateUser } from "../api/users-api";
-import { parseUserForm, readUserForm } from "../schemas/user-form.schema";
-import { formStateFromApiError, type UserFormState } from "./form-state";
+import { createUser } from "./create-user.api";
+import { parseUserForm, readUserForm } from "../shared/user-form/user-form.schema";
+import { formStateFromApiError, initialFormState, type UserFormState } from "../shared/user-form/user-form.state";
 
 // This PoC has no authentication. In production every action must check who is calling,
 // because Server Actions can be invoked by a direct POST.
-export async function updateUserAction(
-  id: string,
-  _previous: UserFormState,
-  formData: FormData,
-): Promise<UserFormState> {
+export async function createUserAction(_previous: UserFormState, formData: FormData): Promise<UserFormState> {
   const values = readUserForm(formData);
   const parsed = parseUserForm(values);
   if (!parsed.success) {
     return { values, fieldErrors: parsed.fieldErrors };
   }
 
+  let createdId: number;
   try {
-    await updateUser(id, parsed.data);
+    createdId = (await createUser(parsed.data)).id;
   } catch (error) {
     if (error instanceof ApiError) {
       return formStateFromApiError(values, error);
@@ -30,7 +26,7 @@ export async function updateUserAction(
     throw error;
   }
 
+  // The form lives in a dialog over the list: refresh the list and hand back an empty form.
   revalidatePath("/users");
-  // redirect throws a control-flow exception, so it stays outside the try/catch.
-  redirect(`/users/${id}`);
+  return { ...initialFormState(), savedUserId: createdId };
 }

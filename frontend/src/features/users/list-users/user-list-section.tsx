@@ -1,16 +1,18 @@
 import Link from "next/link";
-import { listUsers } from "../api/users-api";
-import { DEFAULT_LIST_PARAMS, listHref, parseListParams } from "../utils/list-params";
-import { CreateUserDialog } from "./create-user-dialog";
+import type { ReactNode } from "react";
+import { listUsers } from "./list-users.api";
+import { DEFAULT_LIST_PARAMS, listHref, parseListParams } from "./list-params";
 import { UserPagination } from "./user-pagination";
 import { UserTable } from "./user-table";
 
 type UserListSectionProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
+  // Shown when there are no users yet, e.g. a way to create the first one. The page decides what it is.
+  emptyAction?: ReactNode;
 };
 
 // Reads the query string and the API at request time, so the page renders it inside <Suspense>.
-export async function UserListSection({ searchParams }: UserListSectionProps) {
+export async function UserListSection({ searchParams, emptyAction }: UserListSectionProps) {
   const params = parseListParams(await searchParams);
   const page = await listUsers(params);
 
@@ -18,9 +20,7 @@ export async function UserListSection({ searchParams }: UserListSectionProps) {
     return (
       <div className="rounded-lg border border-dashed border-slate-300 bg-white p-10 text-center">
         <p className="text-slate-600">Nenhum usuário cadastrado ainda.</p>
-        <div className="mt-2">
-          <CreateUserDialog triggerLabel="Cadastrar o primeiro usuário" triggerStyle="link" />
-        </div>
+        {emptyAction && <div className="mt-2">{emptyAction}</div>}
       </div>
     );
   }

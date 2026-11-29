@@ -1,8 +1,8 @@
 import { PageHeader } from "@/shared/components/page-header";
-import { updateUserAction } from "../actions/update-user.action";
-import { initialFormState } from "../actions/form-state";
-import { loadUserOrNotFound } from "../api/load-user";
-import { UserForm } from "./user-form";
+import { updateUserAction } from "./update-user.action";
+import { initialFormState } from "../shared/user-form/user-form.state";
+import { loadUserOrNotFound } from "../shared/user.api";
+import { UserForm } from "../shared/user-form/user-form";
 
 type UserEditSectionProps = {
   params: Promise<{ id: string }>;

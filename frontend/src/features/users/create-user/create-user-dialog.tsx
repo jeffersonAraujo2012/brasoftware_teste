@@ -2,9 +2,9 @@
 
 import { useCallback, useId, useRef, useState } from "react";
 import { buttonStyles } from "@/shared/components/button-styles";
-import { createUserAction } from "../actions/create-user.action";
-import { initialFormState } from "../actions/form-state";
-import { UserForm } from "./user-form";
+import { createUserAction } from "./create-user.action";
+import { initialFormState } from "../shared/user-form/user-form.state";
+import { UserForm } from "../shared/user-form/user-form";
 
 type CreateUserDialogProps = {
   triggerLabel?: string;
