@@ -1,0 +1,11 @@
+# Installed and built in the image
+node_modules/
+.next/
+out/
+build/
+
+# Local configuration and credentials never go into an image.
+.env
+.env.*
+
+npm-debug.log*

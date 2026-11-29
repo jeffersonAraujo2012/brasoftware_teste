@@ -1,0 +1,15 @@
+# Build outputs and IDE files
+**/bin/
+**/obj/
+**/.vs/
+**/*.user
+TestResults/
+
+# The image needs only the API source; tests run outside the image.
+tests/
+
+# Local configuration and credentials never go into an image.
+.env
+.env.*
+**/appsettings.Development.json
+**/appsettings.Local.json

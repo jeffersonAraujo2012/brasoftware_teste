@@ -13,19 +13,40 @@ A solução .NET está em `backend/UserManagement.slnx`.
 - `backend/tests` contém os testes de aplicação e os testes HTTP com PostgreSQL.
 - `frontend` contém a interface em Next.js e Tailwind CSS, com as rotas em `src/app` e a feature de usuários em `src/features/users`. O [README da interface](frontend/README.md) explica a estrutura e os comandos.
 
-## Executar localmente
+## Configurar o ambiente
 
-Instale o SDK .NET 10 e o Docker com Docker Compose. Os comandos abaixo usam Bash e partem da raiz do repositório.
+Os comandos abaixo usam Bash e partem da raiz do repositório. Se o arquivo `.env` estiver ausente na raiz, copie `.env.example` para `.env` e preencha `POSTGRES_PASSWORD` com uma senha local. Para gerar uma senha hexadecimal, use `openssl rand -hex 24`. O `.env` não é versionado. Se alguma porta padrão estiver ocupada, ajuste `POSTGRES_PORT`, `API_PORT` ou `FRONTEND_PORT` no `.env`.
 
-Entre em `backend/`. Se o arquivo `.env` estiver ausente, copie `.env.example` para `.env` e preencha `POSTGRES_PASSWORD` com uma senha local. Para gerar uma senha hexadecimal, use `openssl rand -hex 24`. Se a porta padrão estiver ocupada, ajuste `POSTGRES_PORT` no `.env`.
+## Executar com Docker
+
+Só o Docker com Docker Compose é necessário. O `compose.yaml` da raiz sobe a aplicação inteira:
 
 ```bash
-cd backend
+docker compose up --build -d
+```
+
+| Serviço | Função | Endereço |
+|---|---|---|
+| `postgres` | Banco de dados, com os dados no volume `postgres_data` | `127.0.0.1:5432` |
+| `migrations` | Aplica as migrations pendentes com um bundle do EF Core e termina. A API só sobe depois que ele conclui com sucesso. | — |
+| `api` | A API .NET | `http://127.0.0.1:5080` (Scalar em `/scalar`) |
+| `frontend` | A interface Next.js | `http://127.0.0.1:3000` |
+
+A interface chama a API pela rede interna do Compose (`http://api:8080`), sempre do lado do servidor. As imagens rodam com usuários sem privilégios e não incluem o `.env` nem o `appsettings.Development.json`. A API usa o ambiente `Development` para servir o Scalar. Para escondê-lo, defina `API_ENVIRONMENT=Production` no `.env`.
+
+Para acompanhar os logs, use `docker compose logs -f api frontend`. Para parar, use `docker compose down`. O volume com os dados é mantido; para apagá-lo também, use `docker compose down -v`.
+
+## Executar localmente, sem Docker para a API
+
+Instale o SDK .NET 10 e o Docker com Docker Compose. Suba só o banco pelo Compose e rode a API com o `dotnet`:
+
+```bash
 docker compose up -d --wait postgres
 
 set -a
 . ./.env
 set +a
+cd backend
 export ASPNETCORE_ENVIRONMENT=Development
 export ConnectionStrings__DefaultConnection="Host=127.0.0.1;Port=${POSTGRES_PORT:-5432};Database=$POSTGRES_DB;Username=$POSTGRES_USER;Password=$POSTGRES_PASSWORD"
 
