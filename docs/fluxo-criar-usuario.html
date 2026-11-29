@@ -1,0 +1,958 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fluxo de cadastro de usuário</title>
+<style>
+  :root {
+    --ink: #1d2433; --muted: #5b6475; --line: #d9dee7; --soft: #f4f6fa;
+    --blue: #2f5fd0; --blue-soft: #e8eefc; --green: #1f8a5b; --green-soft: #e4f4ec;
+    --amber: #b7791f; --amber-soft: #fbf1df; --violet: #6b46c1; --violet-soft: #efe9fb;
+    --red: #c0392b; --red-soft: #fbe9e7; --code-bg: #f6f8fb;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: #fff; color: var(--ink); font: 16px/1.65 "Segoe UI", system-ui, sans-serif; }
+  .page { max-width: 1040px; margin: 0 auto; padding: 40px 24px 80px; }
+  h1 { font-size: 34px; line-height: 1.15; margin: 0 0 8px; }
+  h2 { font-size: 24px; margin: 56px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+  h3 { font-size: 18px; margin: 28px 0 8px; }
+  p { margin: 10px 0; }
+  ul, ol { margin: 8px 0; padding-left: 24px; } li { margin: 4px 0; }
+  .lead { font-size: 18px; color: var(--muted); }
+  .meta { color: var(--muted); font-size: 14px; margin: 8px 0 24px; }
+  code { font-family: Consolas, monospace; font-size: 14px; background: var(--code-bg); border: 1px solid var(--line);
+    border-radius: 3px; padding: 0 4px; font-variant-ligatures: none; }
+  pre { font-family: Consolas, monospace; font-size: 14px; line-height: 1.5; background: var(--code-bg);
+    border: 1px solid var(--line); border-left: 4px solid var(--blue); border-radius: 5px; padding: 12px 14px;
+    margin: 12px 0; overflow-x: auto; font-variant-ligatures: none; }
+  pre code { background: none; border: 0; padding: 0; font-size: inherit; }
+  pre .file { display: block; color: var(--muted); font-size: 12.5px; margin-bottom: 6px; }
+  .c { color: #6a737d; } .k { color: #a626a4; } .s { color: #2b8a3e; } .n { display: inline-block; min-width: 22px; color: #fff;
+    background: var(--blue); border-radius: 10px; text-align: center; font-size: 12px; font-weight: 700; padding: 0 5px; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 15px; }
+  th, td { border: 1px solid var(--line); padding: 7px 10px; text-align: left; vertical-align: top; }
+  th { background: var(--soft); font-weight: 600; }
+  .box { border-radius: 7px; padding: 12px 16px; margin: 16px 0; border: 1px solid; }
+  .box b.lbl { display: block; margin-bottom: 4px; }
+  .tip { background: var(--green-soft); border-color: #b5dfc9; }
+  .warn { background: var(--amber-soft); border-color: #ecd3a6; }
+  .idea { background: var(--blue-soft); border-color: #c4d3f6; }
+  .err { background: var(--red-soft); border-color: #efc2bc; }
+  figure { margin: 18px 0; }
+  figure svg { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+  figcaption { font-size: 14px; color: var(--muted); text-align: center; margin-top: 6px; }
+  svg text { font-family: "Segoe UI", sans-serif; }
+  .tag { display: inline-block; font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 10px; white-space: nowrap; }
+  .srv { background: var(--blue-soft); color: var(--blue); }
+  .cli { background: var(--amber-soft); color: var(--amber); }
+  .act { background: var(--violet-soft); color: var(--violet); }
+  .any { background: var(--soft); color: var(--muted); }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; margin: 14px 0; }
+  .card { border: 1px solid var(--line); border-top: 4px solid var(--blue); border-radius: 7px; padding: 12px 14px; }
+  .card h4 { margin: 0 0 4px; font-size: 16px; } .card p { margin: 0; font-size: 15px; color: var(--muted); }
+  .toc { background: var(--soft); border: 1px solid var(--line); border-radius: 8px; padding: 14px 20px; }
+  .toc ol { margin: 0; columns: 2; column-gap: 32px; } .toc a { color: var(--blue); text-decoration: none; }
+  .step { display: inline-block; background: var(--blue); color: #fff; border-radius: 6px; font-size: 14px; padding: 1px 9px;
+    margin-right: 8px; vertical-align: 3px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 760px) { .two { grid-template-columns: 1fr; } .toc ol { columns: 1; } }
+</style>
+</head>
+<body>
+<div class="page">
+
+<h1>Fluxo de cadastro de usuário</h1>
+<p class="lead">O caminho completo de um cadastro: desde o clique em <strong>Novo usuário</strong> até o modal fechar e o usuário aparecer na lista. Arquivo por arquivo e ponto a ponto, com o papel de cada peça.</p>
+<p class="meta">Pasta <code>frontend/</code> · Next.js 16 (App Router) · React 19 · Zod 4 · TypeScript</p>
+
+<nav class="toc">
+<ol>
+  <li><a href="#ideias">Ideias que aparecem no caminho</a></li>
+  <li><a href="#mapa">O mapa: quem participa</a></li>
+  <li><a href="#filme">O fluxo completo de uma vez</a></li>
+  <li><a href="#p1">O endereço /users vira uma tela</a></li>
+  <li><a href="#p2">O botão abre o modal</a></li>
+  <li><a href="#p3">O formulário e a memória dele</a></li>
+  <li><a href="#p4">O clique em Cadastrar atravessa a rede</a></li>
+  <li><a href="#p5">A Server Action conduz o cadastro</a></li>
+  <li><a href="#p6">Ler e validar os dados com o Zod</a></li>
+  <li><a href="#p7">Chamar a API</a></li>
+  <li><a href="#p8">Quando algo dá errado</a></li>
+  <li><a href="#p9">Quando dá certo</a></li>
+  <li><a href="#resumo">Resumo arquivo por arquivo</a></li>
+  <li><a href="#faq">Perguntas que costumam surgir</a></li>
+</ol>
+</nav>
+
+<!-- ============================================================ -->
+<h2 id="ideias">1. Ideias que aparecem no caminho</h2>
+<p>O cadastro passa por conceitos do React e do Next.js que se repetem o tempo todo. Vale conhecê-los antes de seguir o fluxo.</p>
+
+<div class="cards">
+  <div class="card"><h4>Componente</h4><p>Uma função que devolve um pedaço de tela. <code>function PageHeader() { return &lt;div&gt;...&lt;/div&gt; }</code> é usada como uma tag: <code>&lt;PageHeader /&gt;</code>. A tela inteira é uma árvore de componentes, um dentro do outro.</p></div>
+  <div class="card"><h4>JSX</h4><p>A sintaxe parecida com HTML dentro do código. Entre chaves <code>{ }</code> entra qualquer valor do JavaScript: <code>&lt;p&gt;{mensagem}&lt;/p&gt;</code> mostra o conteúdo da variável.</p></div>
+  <div class="card"><h4>Props</h4><p>Os parâmetros de um componente, escritos como atributos: em <code>&lt;UserForm submitLabel="Cadastrar" /&gt;</code>, o <code>UserForm</code> recebe <code>submitLabel</code>. É assim que um componente passa informações para outro.</p></div>
+  <div class="card"><h4>Estado</h4><p>A memória de um componente. Quando o estado muda, o React chama a função do componente de novo e atualiza na tela só o que mudou. Isso se chama <strong>renderizar</strong> de novo.</p></div>
+  <div class="card"><h4>Hooks</h4><p>Funções que começam com <code>use</code> e dão recursos ao componente: <code>useState</code> (memória), <code>useRef</code> (acesso a um elemento da página), <code>useEffect</code> (fazer algo depois de desenhar), <code>useActionState</code> (enviar formulários) e <code>useId</code> (gerar ids únicos).</p></div>
+  <div class="card"><h4>Servidor e navegador</h4><p>O Next roda código em dois lugares: no <strong>servidor</strong> (o processo Node que você inicia com <code>npm run dev</code>) e no <strong>navegador</strong> de quem usa o sistema. Cada arquivo roda em um deles ou nos dois.</p></div>
+  <div class="card" style="border-top-color:var(--amber)"><h4><code>"use client"</code></h4><p>Primeira linha de um arquivo cujos componentes também rodam no navegador. Só eles podem ter estado, responder a cliques e usar hooks. Sem essa linha, o componente roda apenas no servidor e chega ao navegador como HTML pronto.</p></div>
+  <div class="card" style="border-top-color:var(--violet)"><h4><code>"use server"</code></h4><p>Primeira linha de um arquivo de <strong>Server Actions</strong>: funções que rodam no servidor, mas que o navegador pode chamar como se fossem locais. O Next cria por baixo a requisição HTTP que liga uma ponta à outra.</p></div>
+  <div class="card" style="border-top-color:var(--green)"><h4><code>FormData</code></h4><p>Objeto do próprio navegador com os campos de um formulário. Cada campo entra pelo atributo <code>name</code>: o <code>&lt;input name="email"&gt;</code> vira <code>formData.get("email")</code>.</p></div>
+  <div class="card" style="border-top-color:var(--green)"><h4><code>async</code> e <code>await</code></h4><p>Algumas operações demoram, como uma chamada pela rede. <code>await</code> espera o resultado sem travar o resto do programa, e uma função que usa <code>await</code> é marcada como <code>async</code>.</p></div>
+  <div class="card" style="border-top-color:var(--green)"><h4>Tipos do TypeScript</h4><p><code>type UserInput = { fullName: string; ... }</code> descreve o formato de um dado. Os tipos servem para o editor e o build acharem erros. Eles somem quando o código roda.</p></div>
+  <div class="card" style="border-top-color:var(--green)"><h4><code>import</code> e <code>export</code></h4><p>Cada arquivo é um módulo. O que ele marca com <code>export</code> pode ser usado por outro arquivo com <code>import</code>. O caminho <code>@/</code> é um atalho para <code>frontend/src/</code>.</p></div>
+</div>
+
+<p>As etiquetas abaixo indicam, ao longo do documento, onde cada arquivo roda:</p>
+<p><span class="tag srv">servidor</span> só no servidor &nbsp; <span class="tag cli">navegador</span> componente com <code>"use client"</code> &nbsp; <span class="tag act">action</span> Server Action &nbsp; <span class="tag any">ambos</span> código comum, usado dos dois lados</p>
+
+<!-- ============================================================ -->
+<h2 id="mapa">2. O mapa: quem participa</h2>
+<p>Dez arquivos trabalham juntos num cadastro. A figura mostra onde cada um roda e quem chama quem. Os números são a ordem em que entram em cena.</p>
+
+<figure>
+<svg viewBox="0 0 1000 470" role="img" aria-label="Mapa dos arquivos do cadastro">
+  <defs><marker id="m1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#5b6475"/></marker></defs>
+  <rect x="10" y="10" width="290" height="450" rx="12" fill="#fbf1df" stroke="#b7791f"/>
+  <text x="155" y="36" text-anchor="middle" font-size="15" font-weight="700" fill="#b7791f">Navegador</text>
+  <rect x="320" y="10" width="520" height="450" rx="12" fill="#e8eefc" stroke="#2f5fd0"/>
+  <text x="580" y="36" text-anchor="middle" font-size="15" font-weight="700" fill="#2f5fd0">Servidor Next.js</text>
+  <rect x="855" y="10" width="135" height="450" rx="12" fill="#e4f4ec" stroke="#1f8a5b"/>
+  <text x="922" y="36" text-anchor="middle" font-size="15" font-weight="700" fill="#1f8a5b">API .NET</text>
+
+  <g font-size="13" text-anchor="middle">
+    <rect x="340" y="60" width="230" height="58" rx="7" fill="#fff" stroke="#2f5fd0"/>
+    <text x="455" y="84" font-weight="700" fill="#1d2433">① app/users/page.tsx</text>
+    <text x="455" y="104" font-size="12" fill="#5b6475">monta a tela /users</text>
+
+    <rect x="30" y="150" width="250" height="58" rx="7" fill="#fff" stroke="#b7791f"/>
+    <text x="155" y="174" font-weight="700" fill="#1d2433">② create-user-dialog.tsx</text>
+    <text x="155" y="194" font-size="12" fill="#5b6475">botão e modal</text>
+
+    <rect x="30" y="270" width="250" height="58" rx="7" fill="#fff" stroke="#b7791f"/>
+    <text x="155" y="294" font-weight="700" fill="#1d2433">③ user-form.tsx</text>
+    <text x="155" y="314" font-size="12" fill="#5b6475">campos, envio e erros</text>
+
+    <rect x="340" y="270" width="230" height="58" rx="7" fill="#efe9fb" stroke="#6b46c1"/>
+    <text x="455" y="294" font-weight="700" fill="#1d2433">④ create-user.action.ts</text>
+    <text x="455" y="314" font-size="12" fill="#5b6475">conduz o cadastro</text>
+
+    <rect x="600" y="160" width="225" height="58" rx="7" fill="#fff" stroke="#2f5fd0"/>
+    <text x="712" y="184" font-weight="700" fill="#1d2433">⑤ user-form.schema.ts</text>
+    <text x="712" y="204" font-size="12" fill="#5b6475">lê e valida (Zod)</text>
+
+    <rect x="600" y="70" width="225" height="50" rx="7" fill="#fff" stroke="#9db4ec"/>
+    <text x="712" y="92" font-weight="700" fill="#1d2433">src/shared/utils/cpf.ts</text>
+    <text x="712" y="110" font-size="12" fill="#5b6475">regra do CPF</text>
+
+    <rect x="600" y="260" width="225" height="58" rx="7" fill="#fff" stroke="#2f5fd0"/>
+    <text x="712" y="284" font-weight="700" fill="#1d2433">⑧ user-form.state.ts</text>
+    <text x="712" y="304" font-size="12" fill="#5b6475">estado e tradução de erros</text>
+
+    <rect x="340" y="380" width="230" height="58" rx="7" fill="#fff" stroke="#2f5fd0"/>
+    <text x="455" y="404" font-weight="700" fill="#1d2433">⑥ create-user.api.ts</text>
+    <text x="455" y="424" font-size="12" fill="#5b6475">o POST do cadastro</text>
+
+    <rect x="600" y="380" width="225" height="58" rx="7" fill="#fff" stroke="#2f5fd0"/>
+    <text x="712" y="404" font-weight="700" fill="#1d2433">⑦ api-client.ts</text>
+    <text x="712" y="424" font-size="12" fill="#5b6475">src/shared/api: fetch e ApiError</text>
+
+    <rect x="870" y="370" width="105" height="78" rx="7" fill="#fff" stroke="#1f8a5b"/>
+    <text x="922" y="400" font-weight="700" fill="#1d2433">POST</text>
+    <text x="922" y="420" font-size="12" fill="#5b6475">/api/users</text>
+  </g>
+
+  <g stroke="#5b6475" stroke-width="1.6" fill="none">
+    <path d="M340,100 L282,165" marker-end="url(#m1)"/>
+    <line x1="155" y1="208" x2="155" y2="268" marker-end="url(#m1)"/>
+    <line x1="280" y1="299" x2="338" y2="299" marker-end="url(#m1)"/>
+    <line x1="570" y1="285" x2="598" y2="205" marker-end="url(#m1)"/>
+    <line x1="712" y1="160" x2="712" y2="122" marker-end="url(#m1)"/>
+    <line x1="570" y1="305" x2="598" y2="295" marker-end="url(#m1)"/>
+    <line x1="455" y1="328" x2="455" y2="378" marker-end="url(#m1)"/>
+    <line x1="570" y1="409" x2="598" y2="409" marker-end="url(#m1)"/>
+    <line x1="825" y1="409" x2="868" y2="409" marker-end="url(#m1)"/>
+  </g>
+  <g font-size="11.5" fill="#5b6475">
+    <text x="215" y="138">renderiza</text>
+    <text x="163" y="243">contém</text>
+    <text x="155" y="352" text-anchor="middle">envia o formulário para a action →</text>
+    <text x="155" y="368" text-anchor="middle">(atravessa a rede)</text>
+    <text x="463" y="358">chama</text>
+  </g>
+  <text x="155" y="450" text-anchor="middle" font-size="11.5" fill="#c0392b">o navegador não vê a API</text>
+</svg>
+<figcaption>Figura 1. O navegador tem só o modal e o formulário. Todo o resto, inclusive o endereço da API, fica no servidor.</figcaption>
+</figure>
+
+<p>Dentro de <code>src/features/users</code>, há uma pasta por caso de uso. Tudo o que é só do cadastro fica em <code>create-user/</code>. O formulário fica em <code>shared/user-form/</code>, porque a edição usa o mesmo. Na tabela, os caminhos sem <code>src/</code> são relativos a <code>src/features/users</code>.</p>
+<table>
+  <tr><th style="width:34%">Arquivo</th><th style="width:11%">Roda em</th><th>Papel no cadastro</th></tr>
+  <tr><td><code>app/users/page.tsx</code></td><td><span class="tag srv">servidor</span></td><td>A página <code>/users</code>. Coloca o botão <strong>Novo usuário</strong> no cabeçalho e a lista embaixo.</td></tr>
+  <tr><td><code>features/users/index.ts</code></td><td><span class="tag any">ambos</span></td><td>A "porta da frente" da feature: a página importa o modal por aqui.</td></tr>
+  <tr><td><code>create-user/create-user-dialog.tsx</code></td><td><span class="tag cli">navegador</span></td><td>O botão e o modal. Abre, fecha e entrega ao formulário a action de cadastro.</td></tr>
+  <tr><td><code>shared/user-form/user-form.tsx</code></td><td><span class="tag cli">navegador</span></td><td>Os campos. Envia os dados, mostra "Salvando..." e exibe os erros.</td></tr>
+  <tr><td><code>create-user/create-user.action.ts</code></td><td><span class="tag act">action</span></td><td>O "maestro": recebe o formulário, valida, chama a API e decide a resposta.</td></tr>
+  <tr><td><code>shared/user-form/user-form.schema.ts</code></td><td><span class="tag any">ambos</span></td><td>Lê os campos do <code>FormData</code> e os valida com o Zod.</td></tr>
+  <tr><td><code>src/shared/utils/cpf.ts</code></td><td><span class="tag any">ambos</span></td><td>Confere os dígitos verificadores do CPF.</td></tr>
+  <tr><td><code>shared/user-form/user-form.state.ts</code></td><td><span class="tag any">ambos</span></td><td>Define o formato do estado do formulário e traduz os erros da API para mensagens.</td></tr>
+  <tr><td><code>create-user/create-user.api.ts</code></td><td><span class="tag srv">servidor</span></td><td><code>createUser()</code>: diz qual rota da API chamar e com qual método.</td></tr>
+  <tr><td><code>src/shared/api/api-client.ts</code></td><td><span class="tag srv">servidor</span></td><td>Faz a requisição HTTP de verdade e transforma respostas de erro em <code>ApiError</code>.</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="filme">3. O fluxo completo de uma vez</h2>
+<p>Este diagrama de sequência mostra o caminho feliz, em que o cadastro dá certo, com os desvios de erro em vermelho. Cada coluna é um arquivo, e o tempo corre de cima para baixo. As seções seguintes detalham cada trecho.</p>
+
+<figure>
+<svg viewBox="0 0 1000 760" role="img" aria-label="Diagrama de sequência do cadastro">
+  <defs>
+    <marker id="m2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#5b6475"/></marker>
+    <marker id="m2r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#c0392b"/></marker>
+  </defs>
+  <rect x="0" y="232" width="1000" height="22" fill="#f4f6fa"/>
+  <text x="500" y="247" text-anchor="middle" font-size="11.5" fill="#5b6475">— a partir daqui, a conversa sai do navegador e acontece no servidor —</text>
+
+  <g font-size="12" font-weight="700" text-anchor="middle" fill="#1d2433">
+    <rect x="5" y="10" width="100" height="32" rx="6" fill="#f4f6fa" stroke="#5b6475"/><text x="55" y="31">Usuário</text>
+    <rect x="120" y="10" width="130" height="32" rx="6" fill="#fbf1df" stroke="#b7791f"/><text x="185" y="31">CreateUserDialog</text>
+    <rect x="268" y="10" width="124" height="32" rx="6" fill="#fbf1df" stroke="#b7791f"/><text x="330" y="31">UserForm</text>
+    <rect x="418" y="10" width="144" height="32" rx="6" fill="#efe9fb" stroke="#6b46c1"/><text x="490" y="31">createUserAction</text>
+    <rect x="580" y="10" width="140" height="32" rx="6" fill="#e8eefc" stroke="#2f5fd0"/><text x="650" y="31">user-form.schema</text>
+    <rect x="735" y="10" width="130" height="32" rx="6" fill="#e8eefc" stroke="#2f5fd0"/><text x="800" y="31">create-user.api</text>
+    <rect x="885" y="10" width="110" height="32" rx="6" fill="#e4f4ec" stroke="#1f8a5b"/><text x="940" y="31">API .NET</text>
+  </g>
+  <g stroke="#c5ccd8" stroke-dasharray="4 4">
+    <line x1="55" y1="42" x2="55" y2="750"/><line x1="185" y1="42" x2="185" y2="750"/><line x1="330" y1="42" x2="330" y2="750"/>
+    <line x1="490" y1="42" x2="490" y2="750"/><line x1="650" y1="42" x2="650" y2="750"/><line x1="800" y1="42" x2="800" y2="750"/>
+    <line x1="940" y1="42" x2="940" y2="750"/>
+  </g>
+
+  <g font-size="12" fill="#1d2433" stroke-width="1.5">
+    <!-- browser side -->
+    <line x1="55" y1="75" x2="183" y2="75" stroke="#5b6475" marker-end="url(#m2)"/><text x="60" y="69">1. clica em Novo usuário</text>
+    <text x="192" y="100" fill="#5b6475">2. formKey + 1 e showModal(): o modal aparece</text>
+    <line x1="185" y1="125" x2="328" y2="125" stroke="#5b6475" marker-end="url(#m2)"/><text x="192" y="119">3. monta um form vazio</text>
+    <line x1="55" y1="160" x2="328" y2="160" stroke="#5b6475" marker-end="url(#m2)"/><text x="60" y="154">4. preenche e clica em Cadastrar</text>
+    <text x="337" y="190" fill="#5b6475">5. pending = true: o botão mostra "Salvando..." e fica desativado</text>
+    <line x1="330" y1="222" x2="488" y2="222" stroke="#5b6475" marker-end="url(#m2)"/><text x="336" y="216">6. POST com o FormData</text>
+
+    <!-- server side -->
+    <line x1="490" y1="282" x2="648" y2="282" stroke="#5b6475" marker-end="url(#m2)"/><text x="496" y="276">7. readUserForm(formData)</text>
+    <line x1="650" y1="305" x2="492" y2="305" stroke="#5b6475" stroke-dasharray="5 3" marker-end="url(#m2)"/><text x="500" y="320" fill="#5b6475">values (textos sem espaços)</text>
+    <line x1="490" y1="345" x2="648" y2="345" stroke="#5b6475" marker-end="url(#m2)"/><text x="496" y="339">8. parseUserForm(values)</text>
+    <line x1="650" y1="368" x2="492" y2="368" stroke="#5b6475" stroke-dasharray="5 3" marker-end="url(#m2)"/><text x="500" y="383" fill="#5b6475">data (válido) ou fieldErrors</text>
+    <line x1="490" y1="405" x2="332" y2="405" stroke="#c0392b" stroke-dasharray="5 3" marker-end="url(#m2r)"/><text x="338" y="399" fill="#c0392b">inválido: devolve os erros</text>
+
+    <line x1="490" y1="445" x2="798" y2="445" stroke="#5b6475" marker-end="url(#m2)"/><text x="496" y="439">9. createUser(data)</text>
+    <line x1="800" y1="475" x2="938" y2="475" stroke="#5b6475" marker-end="url(#m2)"/><text x="806" y="469">10. POST /api/users</text>
+    <line x1="940" y1="505" x2="802" y2="505" stroke="#5b6475" stroke-dasharray="5 3" marker-end="url(#m2)"/><text x="808" y="520" fill="#5b6475">201 + usuário</text>
+    <line x1="800" y1="540" x2="492" y2="540" stroke="#c0392b" stroke-dasharray="5 3" marker-end="url(#m2r)"/><text x="498" y="534" fill="#c0392b">400 ou 409: lança ApiError → mensagem no campo</text>
+    <line x1="800" y1="575" x2="492" y2="575" stroke="#5b6475" stroke-dasharray="5 3" marker-end="url(#m2)"/><text x="498" y="569">11. User com o id criado</text>
+    <text x="497" y="603" fill="#5b6475">12. revalidatePath("/users")</text>
+
+    <!-- back to browser -->
+    <line x1="490" y1="635" x2="332" y2="635" stroke="#1f8a5b" marker-end="url(#m2)"/><text x="338" y="629" fill="#1f8a5b">13. estado vazio + id</text>
+    <text x="338" y="652" fill="#1f8a5b">+ a lista nova</text>
+    <text x="337" y="680" fill="#5b6475">14. useEffect vê o savedUserId e chama onSaved</text>
+    <line x1="330" y1="705" x2="187" y2="705" stroke="#5b6475" marker-end="url(#m2)"/><text x="193" y="699">15. onSaved = close()</text>
+    <line x1="185" y1="735" x2="57" y2="735" stroke="#1f8a5b" marker-end="url(#m2)"/><text x="62" y="729" fill="#1f8a5b">16. modal fecha,</text>
+    <text x="62" y="750" fill="#1f8a5b">usuário na lista</text>
+  </g>
+</svg>
+<figcaption>Figura 2. Um cadastro completo. Os passos 1 a 6 e 13 a 16 acontecem no navegador. Os passos 7 a 12, no servidor.</figcaption>
+</figure>
+
+<!-- ============================================================ -->
+<h2 id="p1"><span class="step">Passo 1</span>O endereço /users vira uma tela</h2>
+<p>No Next.js (App Router), <strong>as pastas dentro de <code>src/app</code> são os endereços do site</strong>. Não existe um arquivo de rotas. Uma pasta <code>users</code> com um arquivo <code>page.tsx</code> dentro <em>é</em> a página <code>/users</code>. O nome <code>page.tsx</code> é obrigatório, e o Next o procura sozinho.</p>
+
+<figure>
+<svg viewBox="0 0 1000 300" role="img" aria-label="Pastas viram endereços, layout envolve a página">
+  <defs><marker id="m3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#5b6475"/></marker></defs>
+  <rect x="15" y="15" width="330" height="270" rx="10" fill="#f4f6fa" stroke="#d9dee7"/>
+  <g font-family="Consolas, monospace" font-size="13.5" fill="#1d2433">
+    <text x="35" y="48">src/app/</text>
+    <text x="55" y="76">layout.tsx</text><text x="200" y="76" fill="#5b6475">moldura de tudo</text>
+    <text x="55" y="104">page.tsx</text><text x="200" y="104" fill="#5b6475">"/" → manda p/ /users</text>
+    <text x="55" y="132">users/</text>
+    <text x="75" y="160" font-weight="700" fill="#2f5fd0">page.tsx</text><text x="200" y="160" fill="#2f5fd0">"/users"</text>
+    <text x="75" y="188">error.tsx</text><text x="200" y="188" fill="#5b6475">tela de erro</text>
+    <text x="75" y="216">[id]/page.tsx</text><text x="200" y="216" fill="#5b6475">"/users/7"</text>
+    <text x="75" y="244">[id]/edit/page.tsx</text>
+  </g>
+  <line x1="350" y1="160" x2="410" y2="160" stroke="#5b6475" stroke-width="1.6" marker-end="url(#m3)"/>
+
+  <rect x="420" y="15" width="565" height="270" rx="10" fill="#fff" stroke="#5b6475"/>
+  <text x="435" y="38" font-size="12" font-weight="700" fill="#5b6475">layout.tsx: &lt;html&gt;, &lt;body&gt; e o cabeçalho</text>
+  <rect x="435" y="48" width="535" height="32" rx="5" fill="#f4f6fa" stroke="#d9dee7"/>
+  <text x="450" y="69" font-size="13" font-weight="600" fill="#1d2433">Gestão de Usuários</text>
+  <rect x="435" y="90" width="535" height="182" rx="7" fill="#e8eefc" stroke="#2f5fd0"/>
+  <text x="450" y="111" font-size="12" font-weight="700" fill="#2f5fd0">{children} = users/page.tsx</text>
+  <rect x="450" y="120" width="505" height="56" rx="5" fill="#fff" stroke="#9db4ec"/>
+  <text x="465" y="143" font-size="13" font-weight="600" fill="#1d2433">PageHeader: "Usuários"</text>
+  <text x="465" y="162" font-size="11.5" fill="#5b6475">Consulte, cadastre, edite e exclua usuários.</text>
+  <rect x="805" y="132" width="135" height="32" rx="5" fill="#fbf1df" stroke="#b7791f"/>
+  <text x="872" y="152" text-anchor="middle" font-size="12" font-weight="700" fill="#1d2433">CreateUserDialog</text>
+  <rect x="450" y="186" width="505" height="74" rx="5" fill="#fff" stroke="#9db4ec" stroke-dasharray="5 4"/>
+  <text x="465" y="208" font-size="12" font-weight="700" fill="#1d2433">&lt;Suspense&gt;</text>
+  <text x="465" y="228" font-size="12" fill="#5b6475">primeiro: o esqueleto cinza (UserListSkeleton)</text>
+  <text x="465" y="247" font-size="12" fill="#5b6475">quando a API responde: a tabela (UserListSection)</text>
+</svg>
+<figcaption>Figura 3. À esquerda, as pastas. À direita, como o layout e a página se encaixam na tela de <code>/users</code>.</figcaption>
+</figure>
+
+<pre><code><span class="file">src/app/users/page.tsx</span><span class="k">import</span> { Suspense } <span class="k">from</span> <span class="s">"react"</span>;
+<span class="k">import</span> { CreateUserDialog, UserListSection, UserListSkeleton } <span class="k">from</span> <span class="s">"@/features/users"</span>;   <span class="n">1</span>
+<span class="k">import</span> { PageHeader } <span class="k">from</span> <span class="s">"@/shared/components/page-header"</span>;
+
+<span class="k">export default function</span> UsersPage({ searchParams }: PageProps&lt;<span class="s">"/users"</span>&gt;) {             <span class="n">2</span>
+  <span class="k">return</span> (
+    &lt;&gt;
+      &lt;PageHeader
+        title=<span class="s">"Usuários"</span>
+        description=<span class="s">"Consulte, cadastre, edite e exclua usuários."</span>
+        actions={&lt;CreateUserDialog /&gt;}                                                 <span class="n">3</span>
+      /&gt;
+      &lt;Suspense fallback={&lt;UserListSkeleton /&gt;}&gt;                                       <span class="n">4</span>
+        &lt;UserListSection
+          searchParams={searchParams}
+          emptyAction={&lt;CreateUserDialog triggerLabel=<span class="s">"Cadastrar o primeiro usuário"</span> triggerStyle=<span class="s">"link"</span> /&gt;}   <span class="n">5</span>
+        /&gt;
+      &lt;/Suspense&gt;
+    &lt;/&gt;
+  );
+}</code></pre>
+
+<table>
+  <tr><th style="width:6%">#</th><th>O que acontece</th></tr>
+  <tr><td><span class="n">1</span></td><td>A página importa da <strong>porta da frente</strong> da feature (<code>@/features/users</code>, ou seja, <code>src/features/users/index.ts</code>), e não do arquivo interno. Uma regra do ESLint impede o atalho direto.</td></tr>
+  <tr><td><span class="n">2</span></td><td><code>export default</code> diz ao Next: "este é o componente da página". O Next entrega em <code>searchParams</code> a parte da URL depois do <code>?</code> (ordenação e página). Ela é usada pela lista, não pelo cadastro.</td></tr>
+  <tr><td><span class="n">3</span></td><td>O botão do modal é passado como <em>prop</em> <code>actions</code> do cabeçalho. O <code>PageHeader</code> só decide <em>onde</em> desenhar o que recebeu. Assim, o mesmo cabeçalho serve para outras páginas, com outros botões.</td></tr>
+  <tr><td><span class="n">4</span></td><td><code>&lt;Suspense&gt;</code> significa: "enquanto o que está aqui dentro não fica pronto, mostre o <code>fallback</code>". A página aparece na hora com o esqueleto, e a tabela chega quando a API responde.</td></tr>
+  <tr><td><span class="n">5</span></td><td>Quando ainda não há usuários, a lista mostra outro botão de cadastro, em forma de link. A lista não importa o modal por conta própria: quem o entrega, pela <em>prop</em> <code>emptyAction</code>, é a página. Um caso de uso (listar) não importa outro (cadastrar), e as telas que juntam os dois são montadas na rota.</td></tr>
+</table>
+
+<div class="box idea"><b class="lbl">Uma página do servidor com um pedaço do navegador</b>
+<code>page.tsx</code> não tem <code>"use client"</code>, então roda <strong>no servidor</strong>, e o navegador recebe HTML pronto. O <code>CreateUserDialog</code>, por outro lado, tem <code>"use client"</code>. O Next manda o HTML do botão e, junto, o JavaScript desse componente. Quando esse JavaScript carrega, o botão passa a responder a cliques. Esse processo se chama <strong>hidratação</strong>: o HTML "ganha vida". Só os componentes de cliente mandam JavaScript, e é por isso que a página é leve.</div>
+
+<!-- ============================================================ -->
+<h2 id="p2"><span class="step">Passo 2</span>O botão "Novo usuário" abre o modal</h2>
+<p>Arquivo: <code>features/users/create-user/create-user-dialog.tsx</code> <span class="tag cli">navegador</span>. Ele desenha duas coisas: o botão e um <code>&lt;dialog&gt;</code>, o modal nativo do HTML. O <code>&lt;dialog&gt;</code> já está na página desde o início, só que <strong>fechado</strong> (invisível).</p>
+
+<figure>
+<svg viewBox="0 0 1000 250" role="img" aria-label="Estados do modal">
+  <defs><marker id="m4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#5b6475"/></marker></defs>
+  <rect x="40" y="70" width="220" height="110" rx="14" fill="#f4f6fa" stroke="#5b6475" stroke-width="1.5"/>
+  <text x="150" y="115" text-anchor="middle" font-size="17" font-weight="700" fill="#1d2433">Fechado</text>
+  <text x="150" y="140" text-anchor="middle" font-size="12.5" fill="#5b6475">só o botão aparece</text>
+  <rect x="740" y="70" width="220" height="110" rx="14" fill="#fbf1df" stroke="#b7791f" stroke-width="1.5"/>
+  <text x="850" y="115" text-anchor="middle" font-size="17" font-weight="700" fill="#1d2433">Aberto</text>
+  <text x="850" y="140" text-anchor="middle" font-size="12.5" fill="#5b6475">formulário na frente,</text>
+  <text x="850" y="157" text-anchor="middle" font-size="12.5" fill="#5b6475">fundo escurecido e inativo</text>
+  <path d="M260,95 C420,40 580,40 740,95" fill="none" stroke="#5b6475" stroke-width="1.6" marker-end="url(#m4)"/>
+  <text x="500" y="30" text-anchor="middle" font-size="13" font-weight="600" fill="#1d2433">clique em "Novo usuário" → open()</text>
+  <text x="500" y="50" text-anchor="middle" font-size="12" fill="#5b6475">setFormKey(key + 1) e dialogRef.current.showModal()</text>
+  <path d="M740,155 C580,215 420,215 260,155" fill="none" stroke="#5b6475" stroke-width="1.6" marker-end="url(#m4)"/>
+  <text x="500" y="222" text-anchor="middle" font-size="13" font-weight="600" fill="#1d2433">close() → dialogRef.current.close()</text>
+  <text x="500" y="242" text-anchor="middle" font-size="12" fill="#5b6475">por ✕, Cancelar, clique no fundo ou cadastro salvo (onSaved). A tecla Esc fecha sozinha.</text>
+</svg>
+<figcaption>Figura 4. O modal só tem dois estados. Quem abre é o botão, e quem fecha são quatro caminhos diferentes, mais o Esc.</figcaption>
+</figure>
+
+<pre><code><span class="file">features/users/create-user/create-user-dialog.tsx (trechos)</span><span class="s">"use client"</span>;                                                                    <span class="n">1</span>
+
+<span class="k">export function</span> CreateUserDialog({ triggerLabel = <span class="s">"Novo usuário"</span>, triggerStyle = <span class="s">"button"</span> }) {
+  <span class="k">const</span> dialogRef = useRef&lt;HTMLDialogElement&gt;(<span class="k">null</span>);                                 <span class="n">2</span>
+  <span class="k">const</span> titleId = useId();                                                         <span class="n">3</span>
+  <span class="k">const</span> [formKey, setFormKey] = useState(0);                                       <span class="n">4</span>
+
+  <span class="k">const</span> open = () =&gt; {
+    setFormKey((key) =&gt; key + 1);
+    dialogRef.current?.showModal();                                                <span class="n">5</span>
+  };
+
+  <span class="k">const</span> close = useCallback(() =&gt; dialogRef.current?.close(), []);                 <span class="n">6</span>
+
+  <span class="k">return</span> (
+    &lt;&gt;
+      &lt;button type=<span class="s">"button"</span> onClick={open}&gt;{triggerLabel}&lt;/button&gt;                  <span class="n">7</span>
+
+      &lt;dialog ref={dialogRef} aria-labelledby={titleId}
+        onClick={(event) =&gt; { <span class="k">if</span> (event.target === event.currentTarget) close(); }}&gt;  <span class="n">8</span>
+        ...
+        &lt;UserForm
+          key={formKey}                                                            <span class="n">9</span>
+          action={createUserAction}                                                <span class="n">10</span>
+          initialState={initialFormState()}                                        <span class="n">11</span>
+          submitLabel=<span class="s">"Cadastrar"</span>
+          cancel={{ onCancel: close }}
+          onSaved={close}                                                          <span class="n">12</span>
+          framed={<span class="k">false</span>}
+          autoFocus
+        /&gt;
+      &lt;/dialog&gt;
+    &lt;/&gt;
+  );
+}</code></pre>
+
+<table>
+  <tr><th style="width:6%">#</th><th>O que acontece</th></tr>
+  <tr><td><span class="n">1</span></td><td>Precisa rodar no navegador, porque responde a cliques e guarda estado.</td></tr>
+  <tr><td><span class="n">2</span></td><td><code>useRef</code> cria uma "alça" para o elemento <code>&lt;dialog&gt;</code> real da página. Depois que o React desenha o modal, <code>dialogRef.current</code> aponta para ele, e o código pode chamar os métodos do navegador (<code>showModal</code> e <code>close</code>).</td></tr>
+  <tr><td><span class="n">3</span></td><td><code>useId</code> gera um id único para o título. O <code>aria-labelledby</code> usa esse id para que leitores de tela anunciem "Novo usuário" ao abrir o modal. O id precisa ser único porque a lista vazia tem um segundo botão de cadastro, e cada um cria o próprio modal.</td></tr>
+  <tr><td><span class="n">4</span></td><td><code>useState(0)</code> cria uma memória com valor inicial 0. Ele devolve o valor atual (<code>formKey</code>) e a função que o troca (<code>setFormKey</code>). Esse número serve para "zerar" o formulário (veja o item 9).</td></tr>
+  <tr><td><span class="n">5</span></td><td><code>showModal()</code> é do próprio navegador: mostra o dialog na frente de tudo, escurece o fundo, impede cliques atrás dele, prende o foco do teclado no modal e faz o Esc fechar. Tudo isso sem nenhuma biblioteca.</td></tr>
+  <tr><td><span class="n">6</span></td><td><code>useCallback</code> guarda a <em>mesma</em> função <code>close</code> entre uma renderização e outra. Sem ele, a cada renderização nasceria uma função nova. Isso importa no passo 9, porque o formulário observa o <code>onSaved</code>.</td></tr>
+  <tr><td><span class="n">7</span></td><td><code>onClick={open}</code> liga o clique à função <code>open</code>. O <code>type="button"</code> garante que o botão não envie formulário nenhum.</td></tr>
+  <tr><td><span class="n">8</span></td><td>Um clique "no próprio <code>&lt;dialog&gt;</code>", e não num filho dele, só acontece na área escura em volta do painel. Então esse clique fecha o modal.</td></tr>
+  <tr><td><span class="n">9</span></td><td><strong><code>key</code></strong> é uma prop especial do React. Quando a <code>key</code> muda, o React <strong>descarta o componente e cria um novo do zero</strong>, com a memória limpa. Como <code>open()</code> soma 1 à <code>formKey</code>, cada abertura mostra um formulário vazio, sem os erros ou os valores da tentativa anterior.</td></tr>
+  <tr><td><span class="n">10</span></td><td>O modal entrega ao formulário <strong>qual action chamar</strong>. O <code>UserForm</code> não sabe se está criando ou editando. Quem decide é quem o usa. A tela de edição usa o mesmo <code>UserForm</code> com outra action.</td></tr>
+  <tr><td><span class="n">11</span></td><td><code>initialFormState()</code>, do <code>user-form.state.ts</code>, devolve o estado inicial: campos vazios, status "active" e nenhum erro.</td></tr>
+  <tr><td><span class="n">12</span></td><td>"Quando salvar, feche o modal." O formulário chama <code>onSaved</code> depois de um cadastro bem-sucedido (passo 9 deste documento).</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="p3"><span class="step">Passo 3</span>O formulário e a memória dele</h2>
+<p>Arquivo: <code>features/users/shared/user-form/user-form.tsx</code> <span class="tag cli">navegador</span>. A peça central é o hook <strong><code>useActionState</code></strong>, do React. Ele liga o formulário a uma action e guarda o resultado da última tentativa.</p>
+
+<pre><code><span class="file">features/users/shared/user-form/user-form.tsx (trechos)</span><span class="k">const</span> [state, formAction, pending] = useActionState(action, initialState);           <span class="n">1</span>
+<span class="k">const</span> { values, fieldErrors, formError, savedUserId } = state;                       <span class="n">2</span>
+
+useEffect(() =&gt; {                                                                   <span class="n">3</span>
+  <span class="k">if</span> (savedUserId !== <span class="k">undefined</span>) {
+    onSaved?.(savedUserId);
+  }
+}, [savedUserId, onSaved]);
+
+<span class="k">return</span> (
+  &lt;form action={formAction} noValidate&gt;                                              <span class="n">4</span>
+    {formError &amp;&amp; &lt;p role=<span class="s">"alert"</span>&gt;{formError}&lt;/p&gt;}                                 <span class="n">5</span>
+
+    &lt;Field label=<span class="s">"E-mail"</span> id={fieldId(<span class="s">"email"</span>)} error={fieldErrors.email}&gt;             <span class="n">6</span>
+      &lt;input
+        id={fieldId(<span class="s">"email"</span>)}
+        name=<span class="s">"email"</span>                                                                  <span class="n">7</span>
+        type=<span class="s">"email"</span>
+        defaultValue={values.email}                                                  <span class="n">8</span>
+        maxLength={MAX_EMAIL_LENGTH}
+      /&gt;
+    &lt;/Field&gt;
+    ...
+    &lt;button type=<span class="s">"submit"</span> disabled={pending}&gt;                                        <span class="n">9</span>
+      {pending ? <span class="s">"Salvando..."</span> : submitLabel}
+    &lt;/button&gt;
+  &lt;/form&gt;
+);</code></pre>
+
+<p>O <code>useActionState</code> cria um ciclo que se repete a cada envio:</p>
+
+<figure>
+<svg viewBox="0 0 1000 330" role="img" aria-label="Ciclo do useActionState">
+  <defs><marker id="m5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#5b6475"/></marker></defs>
+  <g text-anchor="middle">
+    <rect x="40" y="30" width="300" height="86" rx="10" fill="#e8eefc" stroke="#2f5fd0" stroke-width="1.5"/>
+    <text x="190" y="60" font-size="15" font-weight="700" fill="#1d2433">A. state</text>
+    <text x="190" y="82" font-size="12.5" fill="#5b6475">values, fieldErrors, formError,</text>
+    <text x="190" y="100" font-size="12.5" fill="#5b6475">savedUserId (começa com initialState)</text>
+
+    <rect x="660" y="30" width="300" height="86" rx="10" fill="#fbf1df" stroke="#b7791f" stroke-width="1.5"/>
+    <text x="810" y="60" font-size="15" font-weight="700" fill="#1d2433">B. o React desenha o formulário</text>
+    <text x="810" y="82" font-size="12.5" fill="#5b6475">valores nos campos (defaultValue)</text>
+    <text x="810" y="100" font-size="12.5" fill="#5b6475">e erros em vermelho embaixo deles</text>
+
+    <rect x="660" y="214" width="300" height="86" rx="10" fill="#fbf1df" stroke="#b7791f" stroke-width="1.5"/>
+    <text x="810" y="244" font-size="15" font-weight="700" fill="#1d2433">C. o usuário clica em Cadastrar</text>
+    <text x="810" y="266" font-size="12.5" fill="#5b6475">o React junta os campos num FormData</text>
+    <text x="810" y="284" font-size="12.5" fill="#5b6475">e põe pending = true ("Salvando...")</text>
+
+    <rect x="40" y="214" width="300" height="86" rx="10" fill="#efe9fb" stroke="#6b46c1" stroke-width="1.5"/>
+    <text x="190" y="244" font-size="15" font-weight="700" fill="#1d2433">D. action(state, formData)</text>
+    <text x="190" y="266" font-size="12.5" fill="#5b6475">createUserAction roda no servidor</text>
+    <text x="190" y="284" font-size="12.5" fill="#5b6475">e devolve um novo state</text>
+  </g>
+  <g stroke="#5b6475" stroke-width="1.6" fill="none">
+    <line x1="340" y1="73" x2="657" y2="73" marker-end="url(#m5)"/>
+    <line x1="810" y1="116" x2="810" y2="211" marker-end="url(#m5)"/>
+    <line x1="660" y1="257" x2="343" y2="257" marker-end="url(#m5)"/>
+    <line x1="190" y1="214" x2="190" y2="119" marker-end="url(#m5)"/>
+  </g>
+  <g font-size="12.5" fill="#1d2433">
+    <text x="500" y="64" text-anchor="middle">renderiza</text>
+    <text x="822" y="168">usuário digita</text>
+    <text x="500" y="248" text-anchor="middle">envia</text>
+    <text x="200" y="160">novo state, pending = false</text>
+    <text x="200" y="178" fill="#5b6475">(volta para A e o ciclo recomeça)</text>
+  </g>
+</svg>
+<figcaption>Figura 5. O formulário não guarda os erros por conta própria: eles vêm sempre do state que a action devolveu.</figcaption>
+</figure>
+
+<table>
+  <tr><th style="width:6%">#</th><th>O que acontece</th></tr>
+  <tr><td><span class="n">1</span></td><td><code>useActionState(action, initialState)</code> devolve três coisas: o <strong>estado atual</strong> (no começo, o <code>initialState</code>), uma versão "embrulhada" da action para colocar no formulário (<code>formAction</code>) e <code>pending</code>, que fica <code>true</code> enquanto a action trabalha.</td></tr>
+  <tr><td><span class="n">2</span></td><td>Desmonta o estado em quatro partes. O formato está definido em <code>user-form.state.ts</code> (veja o <a href="#p5">passo 5</a>).</td></tr>
+  <tr><td><span class="n">3</span></td><td><code>useEffect</code> roda <em>depois</em> que o React desenha, e só quando um valor da lista <code>[savedUserId, onSaved]</code> muda. Quando o cadastro dá certo, a action devolve o <code>savedUserId</code>, e esse efeito chama <code>onSaved</code>, que fecha o modal. Por isso o <code>close</code> precisava do <code>useCallback</code>: uma função nova a cada renderização faria o efeito rodar à toa.</td></tr>
+  <tr><td><span class="n">4</span></td><td><code>action={formAction}</code>: no React 19, o <code>action</code> de um <code>&lt;form&gt;</code> pode ser uma <strong>função</strong>, e não só uma URL. O <code>noValidate</code> desliga os balões de validação nativos do navegador, que mudam de navegador para navegador. Todas as mensagens vêm do Zod, em português.</td></tr>
+  <tr><td><span class="n">5</span></td><td><code>{condição &amp;&amp; elemento}</code> desenha o elemento só se a condição for verdadeira. O <code>formError</code> é um erro geral, que não pertence a um campo (como "API fora do ar"). O <code>role="alert"</code> faz o leitor de tela anunciá-lo.</td></tr>
+  <tr><td><span class="n">6</span></td><td><code>Field</code> é um pequeno componente do mesmo arquivo: desenha o rótulo, o campo e, se houver, a mensagem de erro em vermelho embaixo.</td></tr>
+  <tr><td><span class="n">7</span></td><td><strong>O <code>name</code> é o que importa para o envio.</strong> Ele vira a chave no <code>FormData</code>: <code>formData.get("email")</code>. Se o <code>name</code> estiver errado, o dado não chega à action.</td></tr>
+  <tr><td><span class="n">8</span></td><td><code>defaultValue</code> é o valor <em>inicial</em> do campo, e depois disso o próprio navegador controla o que é digitado. Depois de cada envio, o React 19 <strong>reinicia</strong> o formulário, e os campos voltam ao <code>defaultValue</code>. Por isso a action devolve os <code>values</code> digitados: num erro, os campos voltam com o que a pessoa tinha escrito, e não vazios.</td></tr>
+  <tr><td><span class="n">9</span></td><td>Enquanto <code>pending</code> é <code>true</code>, o botão fica desativado e mostra "Salvando...". Isso evita dois cadastros por clique duplo.</td></tr>
+</table>
+
+<div class="box tip"><b class="lbl">Ids únicos com <code>useId</code></b>
+<code>fieldId("email")</code> monta um id do tipo <code>«r1»-email</code> a partir de um <code>useId()</code>. O <code>&lt;label htmlFor&gt;</code> e o <code>aria-describedby</code> apontam para esse id: clicar no rótulo foca o campo, e o leitor de tela lê o erro junto. Como a lista vazia tem dois botões de cadastro, há dois formulários na página, e um id fixo como <code>"email"</code> se repetiria.</div>
+
+<!-- ============================================================ -->
+<h2 id="p4"><span class="step">Passo 4</span>O clique em "Cadastrar" atravessa a rede</h2>
+<p>Este é o ponto que mais confunde no começo. O <code>UserForm</code> roda <strong>no navegador</strong>, mas a action que ele chama tem <code>"use server"</code> e roda <strong>no servidor</strong>. Como uma função chama outra que está em outro computador?</p>
+<p>Quando o Next compila o projeto e encontra um arquivo com <code>"use server"</code>, ele <strong>não</strong> envia o código dessas funções para o navegador. No lugar delas, o navegador recebe uma "procuração": uma função de mesmo nome que guarda só um <strong>identificador</strong> da action. Quando alguém chama essa procuração, ela faz um <code>POST</code> para o servidor dizendo "rode a action X com estes dados". O servidor roda a função de verdade e manda o resultado de volta.</p>
+
+<figure>
+<svg viewBox="0 0 1000 300" role="img" aria-label="A Server Action atravessando a rede">
+  <defs><marker id="m6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#5b6475"/></marker></defs>
+  <rect x="15" y="20" width="300" height="260" rx="12" fill="#fbf1df" stroke="#b7791f"/>
+  <text x="165" y="48" text-anchor="middle" font-size="15" font-weight="700" fill="#b7791f">Navegador</text>
+  <rect x="35" y="65" width="260" height="70" rx="7" fill="#fff" stroke="#b7791f"/>
+  <text x="165" y="92" text-anchor="middle" font-size="13" font-weight="700" fill="#1d2433">UserForm</text>
+  <text x="165" y="114" text-anchor="middle" font-size="12" fill="#5b6475">chama formAction(formData)</text>
+  <rect x="35" y="160" width="260" height="96" rx="7" fill="#fff" stroke="#b7791f" stroke-dasharray="5 4"/>
+  <text x="165" y="186" text-anchor="middle" font-size="13" font-weight="700" fill="#1d2433">createUserAction (procuração)</text>
+  <text x="165" y="208" text-anchor="middle" font-size="12" fill="#5b6475">não tem o código da action,</text>
+  <text x="165" y="226" text-anchor="middle" font-size="12" fill="#5b6475">só o identificador dela</text>
+  <line x1="165" y1="135" x2="165" y2="157" stroke="#5b6475" stroke-width="1.5" marker-end="url(#m6)"/>
+
+  <rect x="685" y="20" width="300" height="260" rx="12" fill="#e8eefc" stroke="#2f5fd0"/>
+  <text x="835" y="48" text-anchor="middle" font-size="15" font-weight="700" fill="#2f5fd0">Servidor Next.js</text>
+  <rect x="705" y="90" width="260" height="120" rx="7" fill="#efe9fb" stroke="#6b46c1"/>
+  <text x="835" y="120" text-anchor="middle" font-size="13" font-weight="700" fill="#1d2433">createUserAction (real)</text>
+  <text x="835" y="142" text-anchor="middle" font-size="12" fill="#5b6475">acha a função pelo identificador,</text>
+  <text x="835" y="160" text-anchor="middle" font-size="12" fill="#5b6475">roda e devolve o novo estado</text>
+  <text x="835" y="186" text-anchor="middle" font-size="12" fill="#5b6475">(passos 5 a 9 deste documento)</text>
+
+  <line x1="297" y1="185" x2="702" y2="185" stroke="#5b6475" stroke-width="1.8" marker-end="url(#m6)"/>
+  <text x="500" y="135" text-anchor="middle" font-size="13" font-weight="600" fill="#1d2433">POST /users</text>
+  <text x="500" y="153" text-anchor="middle" font-size="12" fill="#5b6475">cabeçalho Next-Action: identificador</text>
+  <text x="500" y="171" text-anchor="middle" font-size="12" fill="#5b6475">corpo: fullName, email, cpf, status</text>
+  <line x1="702" y1="230" x2="297" y2="230" stroke="#1f8a5b" stroke-width="1.8" marker-end="url(#m6)"/>
+  <text x="500" y="250" text-anchor="middle" font-size="13" font-weight="600" fill="#1f8a5b">resposta</text>
+  <text x="500" y="266" text-anchor="middle" font-size="12" fill="#5b6475">o novo state do formulário</text>
+  <text x="500" y="282" text-anchor="middle" font-size="12" fill="#5b6475">+ a tela /users atualizada, se mudou</text>
+</svg>
+<figcaption>Figura 6. Para quem escreve o código, é só uma chamada de função. A requisição HTTP é criada pelo Next.</figcaption>
+</figure>
+
+<div class="box warn"><b class="lbl">Consequência importante</b>
+Como uma Server Action é, no fundo, um endereço que aceita <code>POST</code>, qualquer pessoa pode chamá-la diretamente, sem passar pelo formulário. Por isso a action valida tudo de novo no servidor (passo 6) e não confia no que o navegador mandou. Num sistema com login, cada action também precisaria verificar quem está chamando. O comentário no topo de <code>create-user.action.ts</code> registra isso.</div>
+
+<!-- ============================================================ -->
+<h2 id="p5"><span class="step">Passo 5</span>A Server Action conduz o cadastro</h2>
+<p>Arquivo: <code>features/users/create-user/create-user.action.ts</code> <span class="tag act">action</span>. É o arquivo que <strong>coordena</strong> o cadastro: ele próprio não sabe validar nem chamar a API, mas sabe a ordem das etapas e o que fazer com cada resultado.</p>
+
+<pre><code><span class="file">features/users/create-user/create-user.action.ts</span><span class="s">"use server"</span>;                                                                    <span class="n">1</span>
+
+<span class="k">export async function</span> createUserAction(_previous: UserFormState, formData: FormData): Promise&lt;UserFormState&gt; {   <span class="n">2</span>
+  <span class="k">const</span> values = readUserForm(formData);                                            <span class="n">3</span>
+  <span class="k">const</span> parsed = parseUserForm(values);                                             <span class="n">4</span>
+  <span class="k">if</span> (!parsed.success) {
+    <span class="k">return</span> { values, fieldErrors: parsed.fieldErrors };                               <span class="n">5</span>
+  }
+
+  <span class="k">let</span> createdId: number;
+  <span class="k">try</span> {                                                                             <span class="n">6</span>
+    createdId = (<span class="k">await</span> createUser(parsed.data)).id;                                    <span class="n">7</span>
+  } <span class="k">catch</span> (error) {
+    <span class="k">if</span> (error <span class="k">instanceof</span> ApiError) {
+      <span class="k">return</span> formStateFromApiError(values, error);                                     <span class="n">8</span>
+    }
+    <span class="k">throw</span> error;                                                                    <span class="n">9</span>
+  }
+
+  revalidatePath(<span class="s">"/users"</span>);                                                         <span class="n">10</span>
+  <span class="k">return</span> { ...initialFormState(), savedUserId: createdId };                          <span class="n">11</span>
+}</code></pre>
+
+<table>
+  <tr><th style="width:6%">#</th><th>O que acontece</th></tr>
+  <tr><td><span class="n">1</span></td><td>Marca todas as funções exportadas do arquivo como Server Actions (passo 4).</td></tr>
+  <tr><td><span class="n">2</span></td><td>A assinatura é a que o <code>useActionState</code> exige: o primeiro parâmetro é o <strong>estado anterior</strong>, e o segundo, o <strong>FormData</strong>. O cadastro não usa o estado anterior, e o <code>_</code> no começo do nome indica "recebido, mas não usado". A função devolve uma <code>Promise&lt;UserFormState&gt;</code>: "um dia, um UserFormState".</td></tr>
+  <tr><td><span class="n">3</span></td><td>Transforma o <code>FormData</code> num objeto simples, com os textos sem espaços nas pontas (passo 6).</td></tr>
+  <tr><td><span class="n">4</span></td><td>Valida os valores com o Zod (passo 6). O resultado diz se deu certo (<code>success</code>) e traz os dados prontos (<code>data</code>) ou os erros por campo (<code>fieldErrors</code>).</td></tr>
+  <tr><td><span class="n">5</span></td><td><strong>Primeira saída: dados inválidos.</strong> Devolve os valores digitados e os erros. A API nem é chamada. O formulário mostra os erros embaixo dos campos.</td></tr>
+  <tr><td><span class="n">6</span></td><td><code>try { ... } catch</code>: "tente isto; se der um erro (uma <em>exceção</em>), venha para o <code>catch</code>". A API pode recusar o cadastro, e esse caminho trata essa recusa.</td></tr>
+  <tr><td><span class="n">7</span></td><td>Chama a API (passo 7) e espera a resposta com <code>await</code>. Se der certo, guarda o <code>id</code> do usuário criado.</td></tr>
+  <tr><td><span class="n">8</span></td><td><strong>Segunda saída: a API recusou.</strong> Um <code>ApiError</code> é uma resposta de erro da API, como um e-mail repetido. O <code>formStateFromApiError</code> traduz essa resposta para mensagens nos campos (passo 8).</td></tr>
+  <tr><td><span class="n">9</span></td><td><strong>Terceira saída: algo inesperado</strong>, como a API fora do ar. A action não sabe resolver, então relança o erro. Ele chega ao navegador, e o Next mostra a tela de <code>app/users/error.tsx</code> com o botão <em>Tentar novamente</em>.</td></tr>
+  <tr><td><span class="n">10</span></td><td>Avisa ao Next que os dados da página <code>/users</code> mudaram. Como a action foi chamada dessa página, a <strong>mesma resposta</strong> já leva a lista atualizada, com o usuário novo.</td></tr>
+  <tr><td><span class="n">11</span></td><td><strong>Quarta saída: sucesso.</strong> Devolve um estado vazio (<code>...initialFormState()</code> copia todos os campos do estado inicial para o novo objeto) e acrescenta o <code>savedUserId</code>, o sinal para o modal fechar.</td></tr>
+</table>
+
+<h3>O formato do estado: <code>user-form.state.ts</code></h3>
+<p>As quatro saídas devolvem o mesmo tipo de objeto, definido em <code>shared/user-form/user-form.state.ts</code> <span class="tag any">ambos</span>. É o "contrato" entre a action e o formulário:</p>
+<pre><code><span class="file">features/users/shared/user-form/user-form.state.ts</span><span class="k">export type</span> UserFormState = {
+  values: UserFormValues;         <span class="c">// o que a pessoa digitou, para preencher os campos de novo</span>
+  fieldErrors: UserFieldErrors;   <span class="c">// uma mensagem por campo inválido, ex.: { email: "Informe um e-mail válido." }</span>
+  formError?: string;             <span class="c">// mensagem geral, sem campo (o ? quer dizer opcional)</span>
+  savedUserId?: number;           <span class="c">// só existe no sucesso: o sinal para fechar o modal</span>
+};</code></pre>
+<p>Um ponto importante: <strong>os erros voltam como dados, e não como exceções</strong>. Para o formulário, um "erro" é só um estado com <code>fieldErrors</code> preenchido, desenhado como qualquer outro estado. Só o que é realmente inesperado (item 9) vira exceção.</p>
+
+<!-- ============================================================ -->
+<h2 id="p6"><span class="step">Passo 6</span>Ler e validar os dados com o Zod</h2>
+<p>Arquivo: <code>features/users/shared/user-form/user-form.schema.ts</code> <span class="tag any">ambos</span>. Ele tem duas funções que a action usa em sequência: <code>readUserForm</code> <strong>lê</strong> o formulário, e <code>parseUserForm</code> <strong>valida</strong> o resultado.</p>
+
+<figure>
+<svg viewBox="0 0 1000 290" role="img" aria-label="Transformação dos dados do formulário">
+  <defs><marker id="m7" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#5b6475"/></marker></defs>
+  <g text-anchor="middle">
+    <rect x="15" y="105" width="150" height="80" rx="9" fill="#fbf1df" stroke="#b7791f" stroke-width="1.5"/>
+    <text x="90" y="138" font-size="14" font-weight="700" fill="#1d2433">FormData</text>
+    <text x="90" y="160" font-size="12" fill="#5b6475">campos do navegador</text>
+
+    <rect x="205" y="105" width="150" height="80" rx="9" fill="#e8eefc" stroke="#2f5fd0" stroke-width="1.5"/>
+    <text x="280" y="138" font-size="14" font-weight="700" fill="#1d2433">readUserForm</text>
+    <text x="280" y="160" font-size="12" fill="#5b6475">pega e tira espaços</text>
+
+    <rect x="395" y="105" width="150" height="80" rx="9" fill="#fff" stroke="#5b6475" stroke-width="1.5"/>
+    <text x="470" y="138" font-size="14" font-weight="700" fill="#1d2433">values</text>
+    <text x="470" y="160" font-size="12" fill="#5b6475">4 textos</text>
+
+    <rect x="585" y="105" width="160" height="80" rx="9" fill="#e8eefc" stroke="#2f5fd0" stroke-width="1.5"/>
+    <text x="665" y="133" font-size="14" font-weight="700" fill="#1d2433">parseUserForm</text>
+    <text x="665" y="153" font-size="12" fill="#5b6475">userFormSchema</text>
+    <text x="665" y="170" font-size="12" fill="#5b6475">.safeParse(values)</text>
+
+    <rect x="800" y="25" width="185" height="90" rx="9" fill="#e4f4ec" stroke="#1f8a5b" stroke-width="1.5"/>
+    <text x="892" y="55" font-size="14" font-weight="700" fill="#1f8a5b">success: true</text>
+    <text x="892" y="77" font-size="12" fill="#5b6475">data: UserInput</text>
+    <text x="892" y="95" font-size="12" fill="#5b6475">→ segue para a API</text>
+
+    <rect x="800" y="175" width="185" height="90" rx="9" fill="#fbe9e7" stroke="#c0392b" stroke-width="1.5"/>
+    <text x="892" y="205" font-size="14" font-weight="700" fill="#c0392b">success: false</text>
+    <text x="892" y="227" font-size="12" fill="#5b6475">fieldErrors</text>
+    <text x="892" y="245" font-size="12" fill="#5b6475">→ volta ao formulário</text>
+  </g>
+  <g stroke="#5b6475" stroke-width="1.6" fill="none">
+    <line x1="165" y1="145" x2="202" y2="145" marker-end="url(#m7)"/>
+    <line x1="355" y1="145" x2="392" y2="145" marker-end="url(#m7)"/>
+    <line x1="545" y1="145" x2="582" y2="145" marker-end="url(#m7)"/>
+    <path d="M745,130 L797,75" marker-end="url(#m7)"/>
+    <path d="M745,160 L797,215" marker-end="url(#m7)"/>
+  </g>
+  <text x="500" y="250" text-anchor="middle" font-size="12" fill="#5b6475">o CPF é conferido por isValidCpf, de src/shared/utils/cpf.ts, dentro do schema</text>
+</svg>
+<figcaption>Figura 7. Os dados mudam de forma em cada etapa, até virarem um <code>UserInput</code> confiável ou uma lista de erros.</figcaption>
+</figure>
+
+<h3>Ler: <code>readUserForm</code></h3>
+<pre><code><span class="k">export function</span> readUserForm(formData: FormData): UserFormValues {
+  <span class="k">const</span> text = (name: UserField) =&gt; String(formData.get(name) ?? <span class="s">""</span>).trim();
+  <span class="k">return</span> { fullName: text(<span class="s">"fullName"</span>), email: text(<span class="s">"email"</span>), cpf: text(<span class="s">"cpf"</span>), status: text(<span class="s">"status"</span>) };
+}</code></pre>
+<p>Para cada campo: <code>formData.get(name)</code> pega o valor. Se o campo nem veio (alguém chamando a action por fora), <code>?? ""</code> troca a ausência por texto vazio. <code>String(...)</code> garante que é texto, e <code>.trim()</code> tira os espaços do começo e do fim. O resultado é um objeto comum:</p>
+<pre><code>{ fullName: <span class="s">"Maria Souza"</span>, email: <span class="s">"maria@exemplo.com"</span>, cpf: <span class="s">"529.982.247-25"</span>, status: <span class="s">"active"</span> }</code></pre>
+
+<h3>Validar: o schema do Zod</h3>
+<p>O <strong>Zod</strong> é uma biblioteca em que se <em>descreve</em> o formato esperado de um dado (o <strong>schema</strong>) e depois se pergunta "este dado segue a descrição?". Em vez de escrever um <code>if</code> por regra, as regras ficam declaradas num lugar só:</p>
+<pre><code><span class="file">features/users/shared/user-form/user-form.schema.ts</span><span class="k">export const</span> userFormSchema = z.object({
+  fullName: z.string()
+    .min(1, FIELD_MESSAGES.fullName)                         <span class="c">// no mínimo 1 caractere</span>
+    .max(MAX_FULL_NAME_LENGTH, FIELD_MESSAGES.fullName),     <span class="c">// no máximo 150</span>
+  email: z.string()
+    .max(MAX_EMAIL_LENGTH, FIELD_MESSAGES.email)             <span class="c">// no máximo 254</span>
+    .pipe(z.email({ pattern: z.regexes.html5Email, error: FIELD_MESSAGES.email })),   <span class="c">// depois: tem formato de e-mail</span>
+  cpf: z.string().refine(isValidCpf, FIELD_MESSAGES.cpf),   <span class="c">// regra própria: dígitos verificadores</span>
+  status: z.enum(USER_STATUSES, { error: FIELD_MESSAGES.status }),   <span class="c">// "active" ou "inactive"</span>
+}) <span class="k">satisfies</span> z.ZodType&lt;UserInput&gt;;</code></pre>
+
+<table>
+  <tr><th style="width:24%">Peça</th><th>Significado</th></tr>
+  <tr><td><code>z.object({...})</code></td><td>"Um objeto com estes campos."</td></tr>
+  <tr><td><code>z.string().min(1, msg)</code></td><td>"Um texto com pelo menos 1 caractere. Se não for, use esta mensagem." Como o <code>readUserForm</code> já tirou os espaços, um nome só com espaços cai aqui.</td></tr>
+  <tr><td><code>.pipe(z.email(...))</code></td><td>"Se passou na regra anterior, passe por esta outra." Primeiro confere o tamanho, e depois o formato de e-mail. A regra de e-mail é a do HTML5, propositalmente tolerante, para o frontend nunca recusar um e-mail que a API aceitaria.</td></tr>
+  <tr><td><code>.refine(isValidCpf, msg)</code></td><td>Uma regra própria: o Zod chama <code>isValidCpf(valor)</code>, e se o resultado for <code>false</code> usa a mensagem. <code>isValidCpf</code>, de <code>src/shared/utils/cpf.ts</code>, aplica a mesma conta de dígitos verificadores do backend.</td></tr>
+  <tr><td><code>z.enum(USER_STATUSES)</code></td><td>"Um destes valores, e nenhum outro": <code>"active"</code> ou <code>"inactive"</code>.</td></tr>
+  <tr><td><code>satisfies z.ZodType&lt;UserInput&gt;</code></td><td>Verificação do TypeScript: se alguém mudar o tipo <code>UserInput</code> (o que a API espera) e esquecer o schema, ou o contrário, o build falha.</td></tr>
+  <tr><td><code>FIELD_MESSAGES</code></td><td>As mensagens em português, uma por campo, definidas no mesmo arquivo. O <code>user-form.state.ts</code> reaproveita essas mensagens quando a API devolve um erro 400.</td></tr>
+</table>
+
+<h3>Validar: <code>parseUserForm</code></h3>
+<pre><code><span class="k">export function</span> parseUserForm(values: UserFormValues): UserFormResult {
+  <span class="k">const</span> result = userFormSchema.safeParse(values);                <span class="c">// nunca lança exceção: devolve sucesso ou erro</span>
+  <span class="k">if</span> (result.success) {
+    <span class="k">return</span> { success: <span class="k">true</span>, data: result.data };
+  }
+
+  <span class="k">const</span> fieldErrors: UserFieldErrors = {};
+  <span class="k">for</span> (<span class="k">const</span> [field, messages] <span class="k">of</span> Object.entries(z.flattenError(result.error).fieldErrors)) {
+    fieldErrors[field <span class="k">as</span> UserField] = (messages <span class="k">as</span> string[])[0];   <span class="c">// guarda só a primeira mensagem de cada campo</span>
+  }
+  <span class="k">return</span> { success: <span class="k">false</span>, fieldErrors };
+}</code></pre>
+<p><code>safeParse</code> confere tudo e devolve um resultado, sem lançar exceção. Quando há erros, o Zod devolve um objeto detalhado, e <code>z.flattenError</code> o achata numa lista de mensagens por campo. Como o formulário mostra uma mensagem por campo, o laço guarda só a primeira. Por exemplo, para um formulário enviado vazio:</p>
+<div class="two">
+<pre><code><span class="c">// values</span>
+{ fullName: <span class="s">""</span>, email: <span class="s">""</span>, cpf: <span class="s">""</span>, status: <span class="s">"active"</span> }</code></pre>
+<pre><code><span class="c">// fieldErrors</span>
+{ fullName:
+    <span class="s">"Informe o nome completo, com até 150 caracteres."</span>,
+  email: <span class="s">"Informe um e-mail válido."</span>,
+  cpf: <span class="s">"Informe um CPF válido."</span> }</code></pre>
+</div>
+
+<div class="box idea"><b class="lbl">Por que validar no frontend se a API também valida?</b>
+Pela experiência de uso: a resposta vem mais rápido, as mensagens saem em português e por campo, e a API não recebe requisições que com certeza seriam recusadas. Mas a <strong>API continua sendo a fonte da verdade</strong>. Regras que dependem do banco, como "e-mail já cadastrado", só ela consegue conferir. O frontend repete apenas as regras básicas.</div>
+
+<!-- ============================================================ -->
+<h2 id="p7"><span class="step">Passo 7</span>Chamar a API</h2>
+<p>Com os dados validados, a action chama <code>createUser(parsed.data)</code>. Dois arquivos dividem esse trabalho. Os dois começam com <code>import "server-only"</code>: se algum componente do navegador tentar importá-los, <strong>o build falha</strong>. É essa linha que garante que o endereço da API nunca vá para o navegador.</p>
+
+<div>
+<pre><code><span class="file">features/users/create-user/create-user.api.ts</span><span class="k">import</span> <span class="s">"server-only"</span>;
+
+<span class="c">// USERS_PATH = "/api/users", de shared/user.api.ts</span>
+<span class="k">export function</span> createUser(input: UserInput)
+    : Promise&lt;User&gt; {
+  <span class="k">return</span> apiRequest&lt;User&gt;(USERS_PATH, {
+    method: <span class="s">"POST"</span>,
+    ...jsonBody(input),
+  });
+}</code></pre>
+<pre><code><span class="file">src/shared/api/api-client.ts (resumo)</span><span class="k">export async function</span> apiRequest&lt;T&gt;(path, init) {
+  <span class="k">const</span> response = <span class="k">await</span> fetch(
+    `${apiBaseUrl()}${path}`,               <span class="c">// API_BASE_URL + path</span>
+    { ...init, headers: { Accept: <span class="s">"application/json"</span>, ...init.headers } },
+  );
+  <span class="k">if</span> (!response.ok) {                      <span class="c">// status fora de 200 a 299</span>
+    <span class="k">throw new</span> ApiError(response.status, <span class="k">await</span> readProblem(response));
+  }
+  <span class="k">if</span> (response.status === 204) <span class="k">return</span> <span class="k">undefined</span>;
+  <span class="k">return</span> <span class="k">await</span> response.json();             <span class="c">// o corpo, como objeto</span>
+}</code></pre>
+</div>
+
+<table>
+  <tr><th style="width:24%">Arquivo</th><th>Responsabilidade</th></tr>
+  <tr><td><code>create-user.api.ts</code></td><td>Sabe <strong>o quê</strong>: a rota (<code>/api/users</code>), o método (<code>POST</code>) e o tipo da resposta (<code>User</code>). Cada caso de uso tem o seu arquivo <code>*.api.ts</code>, e o endereço comum vem de <code>shared/user.api.ts</code>. Quem a usa não precisa saber nada de HTTP.</td></tr>
+  <tr><td><code>api-client.ts</code></td><td>Sabe <strong>como</strong>: monta a URL completa com a variável <code>API_BASE_URL</code> (do arquivo <code>.env.local</code>), envia com o <code>fetch</code> nativo e lê a resposta. Quando o status não é de sucesso, lança um <code>ApiError</code> com o status e o corpo do erro. Serve para qualquer feature.</td></tr>
+  <tr><td><code>jsonBody(input)</code></td><td>Converte o objeto em texto JSON (<code>JSON.stringify</code>) e coloca o cabeçalho <code>Content-Type: application/json</code>. Os <code>...</code> espalham esses dois campos dentro das opções da requisição.</td></tr>
+  <tr><td><code>&lt;T&gt;</code> (genérico)</td><td>Um "tipo em branco" preenchido por quem chama: <code>apiRequest&lt;User&gt;</code> diz ao TypeScript que a resposta é um <code>User</code>.</td></tr>
+</table>
+
+<p>Na rede, entre o servidor do Next e a API, a conversa fica assim (valores ilustrativos):</p>
+<div class="two">
+<pre><code><span class="c"># pedido</span>
+POST http://localhost:5015/api/users
+Accept: application/json
+Content-Type: application/json
+
+{ <span class="s">"fullName"</span>: <span class="s">"Maria Souza"</span>,
+  <span class="s">"email"</span>: <span class="s">"maria@exemplo.com"</span>,
+  <span class="s">"cpf"</span>: <span class="s">"529.982.247-25"</span>,
+  <span class="s">"status"</span>: <span class="s">"active"</span> }</code></pre>
+<pre><code><span class="c"># resposta de sucesso</span>
+HTTP/1.1 201 Created
+Content-Type: application/json
+
+{ <span class="s">"id"</span>: 1,
+  <span class="s">"fullName"</span>: <span class="s">"Maria Souza"</span>,
+  <span class="s">"email"</span>: <span class="s">"maria@exemplo.com"</span>,
+  <span class="s">"cpf"</span>: <span class="s">"52998224725"</span>,
+  <span class="s">"createdAt"</span>: <span class="s">"2026-11-28T21:30:00Z"</span>,
+  <span class="s">"status"</span>: <span class="s">"active"</span> }</code></pre>
+</div>
+<p>A action só precisa do <code>id</code> da resposta: <code>(await createUser(parsed.data)).id</code>.</p>
+
+<!-- ============================================================ -->
+<h2 id="p8"><span class="step">Passo 8</span>Quando algo dá errado</h2>
+<p>Há três pontos em que o cadastro pode parar. Cada um termina de um jeito diferente na tela:</p>
+
+<figure>
+<svg viewBox="0 0 1000 470" role="img" aria-label="Caminhos de erro e sucesso">
+  <defs><marker id="m8" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#5b6475"/></marker></defs>
+  <g text-anchor="middle">
+    <rect x="150" y="15" width="260" height="44" rx="8" fill="#efe9fb" stroke="#6b46c1" stroke-width="1.5"/>
+    <text x="280" y="42" font-size="14" font-weight="700" fill="#1d2433">createUserAction recebe o form</text>
+
+    <polygon points="280,90 410,135 280,180 150,135" fill="#fff" stroke="#2f5fd0" stroke-width="1.5"/>
+    <text x="280" y="132" font-size="13" font-weight="700" fill="#1d2433">o Zod aprova?</text>
+    <text x="280" y="150" font-size="11.5" fill="#5b6475">parseUserForm</text>
+
+    <polygon points="280,215 410,260 280,305 150,260" fill="#fff" stroke="#2f5fd0" stroke-width="1.5"/>
+    <text x="280" y="257" font-size="13" font-weight="700" fill="#1d2433">a API aceita?</text>
+    <text x="280" y="275" font-size="11.5" fill="#5b6475">createUser</text>
+
+    <rect x="130" y="370" width="300" height="80" rx="9" fill="#e4f4ec" stroke="#1f8a5b" stroke-width="1.5"/>
+    <text x="280" y="398" font-size="14" font-weight="700" fill="#1f8a5b">sucesso</text>
+    <text x="280" y="418" font-size="12" fill="#5b6475">revalidatePath + estado vazio com id</text>
+    <text x="280" y="436" font-size="12" fill="#5b6475">→ o modal fecha (passo 9)</text>
+
+    <rect x="560" y="95" width="420" height="80" rx="9" fill="#fbe9e7" stroke="#c0392b" stroke-width="1.5"/>
+    <text x="770" y="122" font-size="14" font-weight="700" fill="#c0392b">A. dados inválidos</text>
+    <text x="770" y="142" font-size="12" fill="#5b6475">return { values, fieldErrors }: a API nem é chamada</text>
+    <text x="770" y="160" font-size="12" fill="#5b6475">→ mensagens embaixo dos campos, modal continua aberto</text>
+
+    <rect x="560" y="205" width="420" height="80" rx="9" fill="#fbe9e7" stroke="#c0392b" stroke-width="1.5"/>
+    <text x="770" y="232" font-size="14" font-weight="700" fill="#c0392b">B. a API respondeu com erro (ApiError)</text>
+    <text x="770" y="252" font-size="12" fill="#5b6475">return formStateFromApiError(values, error)</text>
+    <text x="770" y="270" font-size="12" fill="#5b6475">→ mensagem no campo ou no topo, modal continua aberto</text>
+
+    <rect x="560" y="315" width="420" height="80" rx="9" fill="#fbe9e7" stroke="#c0392b" stroke-width="1.5"/>
+    <text x="770" y="342" font-size="14" font-weight="700" fill="#c0392b">C. erro inesperado (API fora do ar, etc.)</text>
+    <text x="770" y="362" font-size="12" fill="#5b6475">throw error: a action desiste</text>
+    <text x="770" y="380" font-size="12" fill="#5b6475">→ tela de app/users/error.tsx com "Tentar novamente"</text>
+  </g>
+  <g stroke="#5b6475" stroke-width="1.6" fill="none">
+    <line x1="280" y1="59" x2="280" y2="87" marker-end="url(#m8)"/>
+    <line x1="280" y1="180" x2="280" y2="212" marker-end="url(#m8)"/>
+    <line x1="280" y1="305" x2="280" y2="367" marker-end="url(#m8)"/>
+    <line x1="410" y1="135" x2="557" y2="135" stroke="#c0392b" marker-end="url(#m8)"/>
+    <line x1="410" y1="260" x2="557" y2="245" stroke="#c0392b" marker-end="url(#m8)"/>
+    <path d="M380,295 C450,330 500,350 557,352" stroke="#c0392b" marker-end="url(#m8)"/>
+  </g>
+  <g font-size="12" font-weight="600">
+    <text x="290" y="200" fill="#1f8a5b">sim</text>
+    <text x="290" y="340" fill="#1f8a5b">sim</text>
+    <text x="470" y="127" fill="#c0392b">não</text>
+    <text x="440" y="243" fill="#c0392b">não: ApiError</text>
+    <text x="430" y="378" fill="#c0392b">não: outra exceção</text>
+  </g>
+</svg>
+<figcaption>Figura 8. Os casos A e B voltam ao formulário como dados. O caso C é o único que vira uma tela de erro.</figcaption>
+</figure>
+
+<h3>A tradução dos erros da API: <code>formStateFromApiError</code></h3>
+<p>A API responde os erros num formato padrão chamado <strong>Problem Details</strong> (<code>application/problem+json</code>), descrito em <code>src/shared/api/problem-details.ts</code>. Por exemplo, um e-mail repetido (valores ilustrativos):</p>
+<pre><code>HTTP/1.1 409 Conflict
+Content-Type: application/problem+json
+
+{ <span class="s">"title"</span>: <span class="s">"..."</span>, <span class="s">"status"</span>: 409, <span class="s">"field"</span>: <span class="s">"email"</span>, <span class="s">"traceId"</span>: <span class="s">"00-4bf9..."</span> }</code></pre>
+<p>O <code>api-client</code> transforma essa resposta num <code>ApiError</code> com <code>status = 409</code> e <code>problem = { field: "email", ... }</code>. Na action, <code>formStateFromApiError</code> decide a mensagem:</p>
+<table>
+  <tr><th style="width:26%">A API respondeu</th><th style="width:34%">O que a função faz</th><th>O que aparece na tela</th></tr>
+  <tr><td><strong>400</strong> com <code>errors</code> por campo</td><td>Para cada campo com erro, usa a mensagem de <code>FIELD_MESSAGES</code>, a mesma do Zod.</td><td>"Informe um CPF válido." embaixo do CPF. Acontece se a API for mais rigorosa que o frontend em alguma regra.</td></tr>
+  <tr><td><strong>409</strong> com <code>field: "email"</code> ou <code>"cpf"</code></td><td>Usa <code>CONFLICT_MESSAGES</code>.</td><td>"Já existe um usuário com este e-mail." embaixo do e-mail.</td></tr>
+  <tr><td><strong>404</strong></td><td>Mensagem geral (<code>formError</code>).</td><td>"Este usuário não existe mais." no topo. Não acontece no cadastro, só na edição, que usa a mesma função.</td></tr>
+  <tr><td>Qualquer outro status, como <strong>500</strong></td><td><code>unexpectedErrorMessage</code>, com o <code>traceId</code>.</td><td>"Não foi possível concluir a operação. Tente novamente. Código para suporte: ..." no topo.</td></tr>
+</table>
+
+<div class="box err"><b class="lbl">Por que a API fora do ar não aparece no formulário?</b>
+Se a API está desligada, o <code>fetch</code> nem recebe uma resposta e lança um erro de rede (<code>TypeError</code>), que <strong>não</strong> é um <code>ApiError</code>. A action relança esse erro (item 9 do passo 5), e o Next mostra o <strong>error boundary</strong> mais próximo: <code>app/users/error.tsx</code>. Um error boundary é um componente que "segura" erros dos componentes abaixo dele e mostra uma tela alternativa no lugar. O botão <em>Tentar novamente</em> chama <code>retry()</code>, que tenta desenhar a página de novo.</div>
+
+<!-- ============================================================ -->
+<h2 id="p9"><span class="step">Passo 9</span>Quando dá certo: o modal fecha e a lista se atualiza</h2>
+<p>Com a resposta 201 da API, duas coisas acontecem em paralelo, e as duas chegam ao navegador na <strong>mesma resposta</strong> da action:</p>
+
+<figure>
+<svg viewBox="0 0 1000 290" role="img" aria-label="Retorno do sucesso">
+  <defs><marker id="m9" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#5b6475"/></marker></defs>
+  <text x="15" y="30" font-size="13" font-weight="700" fill="#6b46c1">no servidor</text>
+  <text x="275" y="30" font-size="13" font-weight="700" fill="#b7791f">no navegador</text>
+  <line x1="255" y1="15" x2="255" y2="140" stroke="#c0392b" stroke-dasharray="5 4"/>
+  <text x="15" y="160" font-size="12" fill="#5b6475">ao mesmo tempo, no servidor e na mesma resposta:</text>
+  <g text-anchor="middle">
+    <rect x="15" y="50" width="220" height="76" rx="9" fill="#efe9fb" stroke="#6b46c1" stroke-width="1.5"/>
+    <text x="125" y="78" font-size="13" font-weight="700" fill="#1d2433">return { estado vazio,</text>
+    <text x="125" y="96" font-size="13" font-weight="700" fill="#1d2433">savedUserId: 1 }</text>
+    <text x="125" y="115" font-size="11.5" fill="#5b6475">linha 11 da action</text>
+
+    <rect x="275" y="50" width="220" height="76" rx="9" fill="#fbf1df" stroke="#b7791f" stroke-width="1.5"/>
+    <text x="385" y="78" font-size="13" font-weight="700" fill="#1d2433">useActionState troca</text>
+    <text x="385" y="96" font-size="13" font-weight="700" fill="#1d2433">o state; pending = false</text>
+    <text x="385" y="115" font-size="11.5" fill="#5b6475">o formulário se redesenha</text>
+
+    <rect x="515" y="50" width="220" height="76" rx="9" fill="#fbf1df" stroke="#b7791f" stroke-width="1.5"/>
+    <text x="625" y="78" font-size="13" font-weight="700" fill="#1d2433">useEffect vê o</text>
+    <text x="625" y="96" font-size="13" font-weight="700" fill="#1d2433">savedUserId</text>
+    <text x="625" y="115" font-size="11.5" fill="#5b6475">e chama onSaved(1)</text>
+
+    <rect x="755" y="50" width="230" height="76" rx="9" fill="#e4f4ec" stroke="#1f8a5b" stroke-width="1.5"/>
+    <text x="870" y="78" font-size="13" font-weight="700" fill="#1d2433">onSaved = close()</text>
+    <text x="870" y="96" font-size="13" font-weight="700" fill="#1d2433">dialog.close()</text>
+    <text x="870" y="115" font-size="11.5" fill="#5b6475">o modal some</text>
+
+    <rect x="15" y="175" width="220" height="76" rx="9" fill="#efe9fb" stroke="#6b46c1" stroke-width="1.5"/>
+    <text x="125" y="203" font-size="13" font-weight="700" fill="#1d2433">revalidatePath("/users")</text>
+    <text x="125" y="222" font-size="11.5" fill="#5b6475">linha 10 da action:</text>
+    <text x="125" y="239" font-size="11.5" fill="#5b6475">"os dados de /users mudaram"</text>
+
+    <rect x="275" y="175" width="460" height="76" rx="9" fill="#fff" stroke="#2f5fd0" stroke-width="1.5"/>
+    <text x="505" y="203" font-size="13" font-weight="700" fill="#1d2433">o Next redesenha /users no servidor (a lista busca a API de novo)</text>
+    <text x="505" y="224" font-size="11.5" fill="#5b6475">e manda o resultado junto com a resposta da action:</text>
+    <text x="505" y="241" font-size="11.5" fill="#5b6475">o React troca só a tabela, sem recarregar a página</text>
+
+    <rect x="755" y="175" width="230" height="76" rx="9" fill="#e4f4ec" stroke="#1f8a5b" stroke-width="1.5"/>
+    <text x="870" y="203" font-size="13" font-weight="700" fill="#1d2433">a tabela já mostra</text>
+    <text x="870" y="222" font-size="13" font-weight="700" fill="#1d2433">o usuário novo</text>
+    <text x="870" y="241" font-size="11.5" fill="#5b6475">atrás do modal que fechou</text>
+  </g>
+  <g stroke="#5b6475" stroke-width="1.6">
+    <line x1="235" y1="88" x2="272" y2="88" marker-end="url(#m9)"/>
+    <line x1="495" y1="88" x2="512" y2="88" marker-end="url(#m9)"/>
+    <line x1="735" y1="88" x2="752" y2="88" marker-end="url(#m9)"/>
+    <line x1="235" y1="213" x2="272" y2="213" marker-end="url(#m9)"/>
+    <line x1="735" y1="213" x2="752" y2="213" marker-end="url(#m9)"/>
+  </g>
+</svg>
+<figcaption>Figura 9. Em cima, o caminho que fecha o modal. Embaixo, o que atualiza a lista. Não há recarga da página.</figcaption>
+</figure>
+
+<ol>
+  <li><strong>A action devolve o estado vazio com o <code>savedUserId</code>.</strong> O <code>useActionState</code> recebe esse estado, desliga o <code>pending</code> e o formulário se redesenha, já vazio.</li>
+  <li><strong>O <code>useEffect</code> percebe que <code>savedUserId</code> mudou</strong> (antes era <code>undefined</code>) e chama <code>onSaved(1)</code>.</li>
+  <li><strong><code>onSaved</code> é o <code>close</code> do <code>CreateUserDialog</code></strong>, que chama <code>dialog.close()</code>. O modal desaparece.</li>
+  <li><strong>Ao mesmo tempo</strong>, o <code>revalidatePath("/users")</code> fez o Next redesenhar a página no servidor. O <code>UserListSection</code> buscou a lista de novo na API, e o resultado veio na mesma resposta. O React trocou só a tabela. A lista tem o usuário novo, e o cabeçalho e o restante da página ficam como estavam.</li>
+</ol>
+<p>Na próxima vez que alguém clicar em <strong>Novo usuário</strong>, o <code>open()</code> soma 1 à <code>formKey</code>, o React cria um <code>UserForm</code> novo, com memória limpa, e o ciclo recomeça do passo 2.</p>
+
+<!-- ============================================================ -->
+<h2 id="resumo">Resumo arquivo por arquivo</h2>
+<table>
+  <tr><th style="width:5%">Passo</th><th style="width:31%">Arquivo</th><th style="width:11%">Roda em</th><th>Em uma frase</th></tr>
+  <tr><td>1</td><td><code>app/layout.tsx</code></td><td><span class="tag srv">servidor</span></td><td>A moldura de todas as páginas: <code>&lt;html&gt;</code>, cabeçalho e área principal.</td></tr>
+  <tr><td>1</td><td><code>app/users/page.tsx</code></td><td><span class="tag srv">servidor</span></td><td>A página <code>/users</code>: cabeçalho com o botão do modal e a lista dentro de um <code>Suspense</code>.</td></tr>
+  <tr><td>1</td><td><code>features/users/index.ts</code></td><td><span class="tag any">ambos</span></td><td>A porta da frente da feature, de onde a página importa o modal.</td></tr>
+  <tr><td>2</td><td><code>create-user/create-user-dialog.tsx</code></td><td><span class="tag cli">navegador</span></td><td>Abre e fecha o modal, zera o formulário a cada abertura e escolhe a action de cadastro.</td></tr>
+  <tr><td>3</td><td><code>shared/user-form/user-form.tsx</code></td><td><span class="tag cli">navegador</span></td><td>Desenha os campos, envia com <code>useActionState</code>, mostra "Salvando..." e os erros, e avisa quando salvou.</td></tr>
+  <tr><td>4–5</td><td><code>create-user/create-user.action.ts</code></td><td><span class="tag act">action</span></td><td>Coordena: lê, valida, chama a API, trata os erros, atualiza a lista e devolve o novo estado.</td></tr>
+  <tr><td>5, 8</td><td><code>shared/user-form/user-form.state.ts</code></td><td><span class="tag any">ambos</span></td><td>Define o formato do estado e traduz os erros da API para mensagens em português.</td></tr>
+  <tr><td>6</td><td><code>shared/user-form/user-form.schema.ts</code></td><td><span class="tag any">ambos</span></td><td>Lê o <code>FormData</code> e valida com o Zod. Também guarda os limites e as mensagens.</td></tr>
+  <tr><td>6</td><td><code>src/shared/utils/cpf.ts</code></td><td><span class="tag any">ambos</span></td><td>Confere os dígitos verificadores do CPF, com a mesma regra do backend.</td></tr>
+  <tr><td>7</td><td><code>create-user/create-user.api.ts</code></td><td><span class="tag srv">servidor</span></td><td>Uma função por rota da API: <code>createUser</code> faz o <code>POST /api/users</code>.</td></tr>
+  <tr><td>7</td><td><code>src/shared/api/api-client.ts</code></td><td><span class="tag srv">servidor</span></td><td>Faz o <code>fetch</code> com a URL privada da API e transforma respostas de erro em <code>ApiError</code>.</td></tr>
+  <tr><td>8</td><td><code>src/shared/api/problem-details.ts</code></td><td><span class="tag any">ambos</span></td><td>O formato do erro da API e a classe <code>ApiError</code>.</td></tr>
+  <tr><td>8</td><td><code>app/users/error.tsx</code></td><td><span class="tag cli">navegador</span></td><td>A tela de erro inesperado, com "Tentar novamente".</td></tr>
+  <tr><td>9</td><td><code>list-users/user-list-section.tsx</code></td><td><span class="tag srv">servidor</span></td><td>Busca a lista na API. Roda de novo depois do <code>revalidatePath</code> e traz o usuário novo.</td></tr>
+  <tr><td>—</td><td><code>shared/user.types.ts</code></td><td><span class="tag any">ambos</span></td><td>Os tipos que todos compartilham: <code>User</code>, <code>UserInput</code>, <code>UserField</code> e os status válidos.</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="faq">Perguntas que costumam surgir</h2>
+
+<h3>Por que o modal abre sempre vazio, mesmo depois de um erro?</h3>
+<p>Por causa da <code>key={formKey}</code> do passo 2. Cada abertura muda a <code>key</code>, e o React cria um <code>UserForm</code> novo, com o <code>useActionState</code> voltando ao estado inicial. Sem isso, quem fechasse o modal com erros na tela encontraria os mesmos erros ao abri-lo de novo.</p>
+
+<h3>Por que o que eu digitei não some quando aparece um erro?</h3>
+<p>Depois de cada envio, o React reinicia os campos para o <code>defaultValue</code>. A action devolve os <code>values</code> digitados junto com os erros, e o formulário usa esses <code>values</code> como <code>defaultValue</code>. Então os campos voltam preenchidos com o que estava lá.</p>
+
+<h3>Se a action roda no servidor, por que <code>user-form.state.ts</code> e o schema rodam nos dois lados?</h3>
+<p>Porque o <code>UserForm</code>, no navegador, também importa alguns pedaços deles: o <em>tipo</em> <code>UserFormState</code> (que desaparece ao compilar) e as constantes <code>MAX_FULL_NAME_LENGTH</code> e <code>MAX_EMAIL_LENGTH</code>, usadas no <code>maxLength</code> dos campos. Esses arquivos não têm nada secreto. O que é secreto (o endereço da API) está nos arquivos com <code>server-only</code>.</p>
+
+<h3>Onde o navegador fala com a API?</h3>
+<p>Em lugar nenhum. O navegador só fala com o servidor do Next, pela Server Action. Quem fala com a API é o servidor (<code>api-client.ts</code>). Por isso a API não precisa liberar CORS, e a variável <code>API_BASE_URL</code> não tem o prefixo <code>NEXT_PUBLIC_</code>, que a mandaria para o navegador.</p>
+
+<h3>Por que a lista atualiza sozinha? Não há nenhum código pedindo isso no modal.</h3>
+<p>É o <code>revalidatePath("/users")</code> da action. Ele diz ao Next que os dados daquela página ficaram velhos. Como a action foi chamada a partir de <code>/users</code>, o Next redesenha a página no servidor e envia o resultado na própria resposta da action. O modal só precisa fechar.</p>
+
+<h3>O que acontece se eu clicar duas vezes em "Cadastrar"?</h3>
+<p>No primeiro clique, <code>pending</code> vira <code>true</code> e o botão fica desativado (<code>disabled={pending}</code>). O segundo clique não faz nada.</p>
+
+<h3>Para que serve o <code>index.ts</code> se a página poderia importar o arquivo do modal direto?</h3>
+<p>Ele separa o que a feature <em>oferece</em> (cinco componentes) de como ela está <em>organizada por dentro</em>. A feature pode renomear ou dividir os arquivos internos sem quebrar as páginas. Uma regra do ESLint (<code>no-restricted-imports</code>, em <code>eslint.config.mjs</code>) proíbe importar arquivos internos de fora da feature, então a regra não depende de lembrar dela.</p>
+
+</div>
+</body>
+</html>

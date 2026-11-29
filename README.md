@@ -11,7 +11,7 @@ A solução .NET está em `backend/UserManagement.slnx`.
 - `backend/src/Api` contém os controllers, os contratos HTTP (`Requests/` e `Responses/`), o tratamento de erros, o conversor JSON do status e o OpenAPI.
 - `backend/src/Infra` contém o DbContext, o repositório, o serviço de leitura e as migrations.
 - `backend/tests` contém os testes de aplicação e os testes HTTP com PostgreSQL.
-- `frontend` contém a interface em Next.js e Tailwind CSS, com as rotas em `src/app` e o módulo de usuários em `src/modules/users`. O [README da interface](frontend/README.md) explica a estrutura e os comandos.
+- `frontend` contém a interface em Next.js e Tailwind CSS, com as rotas em `src/app` e a feature de usuários em `src/features/users`. O [README da interface](frontend/README.md) explica a estrutura e os comandos.
 
 ## Executar localmente
 
