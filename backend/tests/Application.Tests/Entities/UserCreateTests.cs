@@ -10,6 +10,7 @@ public sealed class UserCreateTests
 {
     private const string FullNameError = "Full name is required and must be at most 150 characters.";
     private const string StatusError = "Status is invalid.";
+    private const string ProfileError = "Profile is invalid.";
     private const string CreatedAtError = "Creation date must be in UTC.";
 
     private static readonly DateTime CreatedAt = new(2026, 1, 1, 10, 0, 0, DateTimeKind.Utc);
@@ -20,7 +21,7 @@ public sealed class UserCreateTests
     public void RejectsNullFullName()
     {
         var error = Assert.Throws<ArgumentNullException>(() =>
-            User.Create(null!, ValidEmail, ValidCpf, CreatedAt, UserStatus.Active));
+            User.Create(null!, ValidEmail, ValidCpf, CreatedAt, UserStatus.Active, UserProfile.Seller));
 
         Assert.Equal("fullName", error.ParamName);
     }
@@ -29,7 +30,7 @@ public sealed class UserCreateTests
     public void RejectsNullEmail()
     {
         var error = Assert.Throws<ArgumentNullException>(() =>
-            User.Create("Sample Person", null!, ValidCpf, CreatedAt, UserStatus.Active));
+            User.Create("Sample Person", null!, ValidCpf, CreatedAt, UserStatus.Active, UserProfile.Seller));
 
         Assert.Equal("email", error.ParamName);
     }
@@ -38,7 +39,7 @@ public sealed class UserCreateTests
     public void RejectsNullCpf()
     {
         var error = Assert.Throws<ArgumentNullException>(() =>
-            User.Create("Sample Person", ValidEmail, null!, CreatedAt, UserStatus.Active));
+            User.Create("Sample Person", ValidEmail, null!, CreatedAt, UserStatus.Active, UserProfile.Seller));
 
         Assert.Equal("cpf", error.ParamName);
     }
@@ -46,7 +47,7 @@ public sealed class UserCreateTests
     [Fact]
     public void TrimsSpacesAroundFullName()
     {
-        var user = User.Create("  Sample Person  ", ValidEmail, ValidCpf, CreatedAt, UserStatus.Active);
+        var user = User.Create("  Sample Person  ", ValidEmail, ValidCpf, CreatedAt, UserStatus.Active, UserProfile.Seller);
 
         Assert.Equal("Sample Person", user.FullName);
     }
@@ -54,7 +55,7 @@ public sealed class UserCreateTests
     [Fact]
     public void KeepsSpacesInsideFullName()
     {
-        var user = User.Create("Sample  Person", ValidEmail, ValidCpf, CreatedAt, UserStatus.Active);
+        var user = User.Create("Sample  Person", ValidEmail, ValidCpf, CreatedAt, UserStatus.Active, UserProfile.Seller);
 
         Assert.Equal("Sample  Person", user.FullName);
     }
@@ -63,7 +64,7 @@ public sealed class UserCreateTests
     public void RejectsEmptyFullName()
     {
         var error = Assert.Throws<DomainException>(() =>
-            User.Create("", ValidEmail, ValidCpf, CreatedAt, UserStatus.Active));
+            User.Create("", ValidEmail, ValidCpf, CreatedAt, UserStatus.Active, UserProfile.Seller));
 
         Assert.Equal(FullNameError, error.Message);
     }
@@ -72,7 +73,7 @@ public sealed class UserCreateTests
     public void RejectsFullNameWithOnlySpaces()
     {
         var error = Assert.Throws<DomainException>(() =>
-            User.Create("   ", ValidEmail, ValidCpf, CreatedAt, UserStatus.Active));
+            User.Create("   ", ValidEmail, ValidCpf, CreatedAt, UserStatus.Active, UserProfile.Seller));
 
         Assert.Equal(FullNameError, error.Message);
     }
@@ -83,7 +84,7 @@ public sealed class UserCreateTests
         var fullName = new string('x', User.MaxFullNameLength + 1);
 
         var error = Assert.Throws<DomainException>(() =>
-            User.Create(fullName, ValidEmail, ValidCpf, CreatedAt, UserStatus.Active));
+            User.Create(fullName, ValidEmail, ValidCpf, CreatedAt, UserStatus.Active, UserProfile.Seller));
 
         Assert.Equal(FullNameError, error.Message);
     }
@@ -93,7 +94,7 @@ public sealed class UserCreateTests
     {
         var fullName = new string('x', User.MaxFullNameLength);
 
-        var user = User.Create(fullName, ValidEmail, ValidCpf, CreatedAt, UserStatus.Active);
+        var user = User.Create(fullName, ValidEmail, ValidCpf, CreatedAt, UserStatus.Active, UserProfile.Seller);
 
         Assert.Equal(fullName, user.FullName);
     }
@@ -103,7 +104,7 @@ public sealed class UserCreateTests
     {
         var fullName = new string('x', User.MaxFullNameLength);
 
-        var user = User.Create($"  {fullName}  ", ValidEmail, ValidCpf, CreatedAt, UserStatus.Active);
+        var user = User.Create($"  {fullName}  ", ValidEmail, ValidCpf, CreatedAt, UserStatus.Active, UserProfile.Seller);
 
         Assert.Equal(fullName, user.FullName);
     }
@@ -112,7 +113,7 @@ public sealed class UserCreateTests
     public void RejectsUndefinedStatus()
     {
         var error = Assert.Throws<DomainException>(() =>
-            User.Create("Sample Person", ValidEmail, ValidCpf, CreatedAt, (UserStatus)42));
+            User.Create("Sample Person", ValidEmail, ValidCpf, CreatedAt, (UserStatus)42, UserProfile.Seller));
 
         Assert.Equal(StatusError, error.Message);
     }
@@ -122,9 +123,30 @@ public sealed class UserCreateTests
     [InlineData(UserStatus.Inactive)]
     public void AcceptsEveryDefinedStatus(UserStatus status)
     {
-        var user = User.Create("Sample Person", ValidEmail, ValidCpf, CreatedAt, status);
+        var user = User.Create("Sample Person", ValidEmail, ValidCpf, CreatedAt, status, UserProfile.Seller);
 
         Assert.Equal(status, user.Status);
+    }
+
+    [Fact]
+    public void RejectsUndefinedProfile()
+    {
+        var error = Assert.Throws<DomainException>(() =>
+            User.Create("Sample Person", ValidEmail, ValidCpf, CreatedAt, UserStatus.Active, (UserProfile)42));
+
+        Assert.Equal(ProfileError, error.Message);
+    }
+
+    [Theory]
+    [InlineData(UserProfile.Master)]
+    [InlineData(UserProfile.Manager)]
+    [InlineData(UserProfile.Buyer)]
+    [InlineData(UserProfile.Seller)]
+    public void AcceptsEveryDefinedProfile(UserProfile profile)
+    {
+        var user = User.Create("Sample Person", ValidEmail, ValidCpf, CreatedAt, UserStatus.Active, profile);
+
+        Assert.Equal(profile, user.Profile);
     }
 
     [Theory]
@@ -135,7 +157,7 @@ public sealed class UserCreateTests
         var createdAt = DateTime.SpecifyKind(CreatedAt, kind);
 
         var error = Assert.Throws<DomainException>(() =>
-            User.Create("Sample Person", ValidEmail, ValidCpf, createdAt, UserStatus.Active));
+            User.Create("Sample Person", ValidEmail, ValidCpf, createdAt, UserStatus.Active, UserProfile.Seller));
 
         Assert.Equal(CreatedAtError, error.Message);
     }
@@ -143,7 +165,7 @@ public sealed class UserCreateTests
     [Fact]
     public void AssignsEveryField()
     {
-        var user = User.Create("Sample Person", ValidEmail, ValidCpf, CreatedAt, UserStatus.Inactive);
+        var user = User.Create("Sample Person", ValidEmail, ValidCpf, CreatedAt, UserStatus.Inactive, UserProfile.Buyer);
 
         Assert.Equal("Sample Person", user.FullName);
         Assert.Equal(ValidEmail, user.Email);
@@ -151,13 +173,22 @@ public sealed class UserCreateTests
         Assert.Equal(CreatedAt, user.CreatedAt);
         Assert.Equal(DateTimeKind.Utc, user.CreatedAt.Kind);
         Assert.Equal(UserStatus.Inactive, user.Status);
+        Assert.Equal(UserProfile.Buyer, user.Profile);
     }
 
     [Fact]
     public void LeavesIdForTheDatabaseToAssign()
     {
-        var user = User.Create("Sample Person", ValidEmail, ValidCpf, CreatedAt, UserStatus.Active);
+        var user = User.Create("Sample Person", ValidEmail, ValidCpf, CreatedAt, UserStatus.Active, UserProfile.Seller);
 
         Assert.Equal(0, user.Id);
+    }
+
+    [Fact]
+    public void LeavesTheLoginAccountUnlinked()
+    {
+        var user = User.Create("Sample Person", ValidEmail, ValidCpf, CreatedAt, UserStatus.Active, UserProfile.Seller);
+
+        Assert.Null(user.IdentityId);
     }
 }

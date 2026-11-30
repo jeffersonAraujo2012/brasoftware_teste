@@ -17,8 +17,14 @@ public sealed class User : Entity
     public Cpf Cpf { get; private set; } = null!;
     public DateTime CreatedAt { get; private set; }
     public UserStatus Status { get; private set; }
+    public UserProfile Profile { get; private set; }
 
-    public static User Create(string fullName, Email email, Cpf cpf, DateTime createdAt, UserStatus status)
+    // Id of the login account in the identity provider. Null for users created before login existed,
+    // such as seeded users, which cannot sign in.
+    public Guid? IdentityId { get; private set; }
+
+    public static User Create(
+        string fullName, Email email, Cpf cpf, DateTime createdAt, UserStatus status, UserProfile profile)
     {
         ArgumentNullException.ThrowIfNull(fullName);
         ArgumentNullException.ThrowIfNull(email);
@@ -33,6 +39,11 @@ public sealed class User : Entity
         if (!Enum.IsDefined(status))
         {
             throw new DomainException("Status is invalid.");
+        }
+
+        if (!Enum.IsDefined(profile))
+        {
+            throw new DomainException("Profile is invalid.");
         }
 
         if (createdAt.Kind != DateTimeKind.Utc)
@@ -46,11 +57,12 @@ public sealed class User : Entity
             Email = email,
             Cpf = cpf,
             CreatedAt = createdAt,
-            Status = status
+            Status = status,
+            Profile = profile
         };
     }
 
-    public void Update(string fullName, Email email, Cpf cpf, UserStatus status)
+    public void Update(string fullName, Email email, Cpf cpf, UserStatus status, UserProfile profile)
     {
         ArgumentNullException.ThrowIfNull(fullName);
         ArgumentNullException.ThrowIfNull(email);
@@ -67,9 +79,31 @@ public sealed class User : Entity
             throw new DomainException("Status is invalid.");
         }
 
+        if (!Enum.IsDefined(profile))
+        {
+            throw new DomainException("Profile is invalid.");
+        }
+
         FullName = normalizedName;
         Email = email;
         Cpf = cpf;
         Status = status;
+        Profile = profile;
+    }
+
+    // A user is linked to one login account for life; linking twice would orphan the first account.
+    public void LinkIdentity(Guid identityId)
+    {
+        if (identityId == Guid.Empty)
+        {
+            throw new DomainException("Identity id is required.");
+        }
+
+        if (IdentityId is not null)
+        {
+            throw new DomainException("User is already linked to a login account.");
+        }
+
+        IdentityId = identityId;
     }
 }

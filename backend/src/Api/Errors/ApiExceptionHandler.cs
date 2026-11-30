@@ -1,3 +1,4 @@
+using Api.Security;
 using Application.Exceptions;
 using Domain.Exceptions;
 using FluentValidation;
@@ -34,6 +35,15 @@ internal sealed class ApiExceptionHandler(ILogger<ApiExceptionHandler> logger) :
                     notUnderstood.Message);
                 // Written by the AI in the language of the question; null when the filter itself was rejected.
                 problem.Extensions["reason"] = notUnderstood.Reason;
+                break;
+            case ForbiddenOperationException forbidden:
+                problem = ApiProblemDetails.Create(context, StatusCodes.Status403Forbidden, forbidden.Message);
+                break;
+            case IdentityProviderUnavailableException identityUnavailable:
+                // The cause (Keycloak down, misconfigured service account) goes to the log, not to the client.
+                logger.LogWarning(identityUnavailable, "Identity provider is unavailable: {Reason}", identityUnavailable.Message);
+                problem = ApiProblemDetails.Create(context, StatusCodes.Status503ServiceUnavailable,
+                    "The login service is unavailable, so no change was saved. Try again later.");
                 break;
             case UserSearchInterpreterUnavailableException unavailable:
                 // The cause (no key, provider error, timeout) goes to the log, not to the client.

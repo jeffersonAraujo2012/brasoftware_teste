@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 
@@ -7,13 +8,31 @@ namespace Api.IntegrationTests.Fixtures;
 // Shared steps for the route tests that work on an existing user.
 internal static class UsersApi
 {
+    // Meets the realm password policy: at least 8 characters and different from the e-mail.
+    public const string TemporaryPassword = "Temp#2026";
+
     public static async Task<(Uri Location, JsonElement User)> CreateUserAsync(
-        HttpClient client, string email = "person@example.test", string cpf = "01234567890")
+        HttpClient client, string email = "person@example.test", string cpf = "01234567890", string profile = "seller")
     {
-        using var response = await client.PostAsJsonAsync("/api/users", new { fullName = "Sample Person", email, cpf });
+        using var response = await client.PostAsJsonAsync("/api/users",
+            new { fullName = "Sample Person", email, cpf, profile, temporaryPassword = TemporaryPassword });
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         Assert.NotNull(response.Headers.Location);
         return (response.Headers.Location, await response.Content.ReadFromJsonAsync<JsonElement>());
+    }
+
+    // Same server, another person: replaces the default master token of the client.
+    public static HttpClient SignedInAs(this HttpClient client, string? role, Guid? subject = null)
+    {
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", TestTokens.Create(role, subject));
+        return client;
+    }
+
+    public static HttpClient SignedOut(this HttpClient client)
+    {
+        client.DefaultRequestHeaders.Authorization = null;
+        return client;
     }
 
     public static async Task<JsonElement> ReadProblemAsync(HttpResponseMessage response, HttpStatusCode expected)

@@ -3,11 +3,14 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ApiError } from "@/shared/api/problem-details";
+import { requireCurrentUser } from "@/shared/auth/session";
 import { deleteUser } from "./delete-user.api";
 
-// This PoC has no authentication. In production every action must check who is calling,
-// because Server Actions can be invoked by a direct POST.
+// Server Actions can be called by a direct POST, so each one checks the session itself; the API then checks
+// the profile of the person in the access token.
 export async function deleteUserAction(id: string): Promise<void> {
+  await requireCurrentUser();
+
   try {
     await deleteUser(id);
   } catch (error) {

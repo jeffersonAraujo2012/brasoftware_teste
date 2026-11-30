@@ -11,9 +11,10 @@ public sealed class CreateUserCommandValidatorTests
     private const string FullNameError = "Full name must be at most 150 characters.";
     private const string EmailError = "Email must be a valid address with at most 254 characters.";
     private const string CpfError = "CPF must be valid.";
+    private const string PasswordIsEmailError = "Temporary password must not be the e-mail.";
 
     private static readonly CreateUserCommand Valid =
-        new("Sample Person", "person@example.test", "012.345.678-90", UserStatus.Active);
+        new("Sample Person", "person@example.test", "012.345.678-90", UserStatus.Active, UserProfile.Seller, "Temp#2026");
 
     private readonly CreateUserCommandValidator _validator = new();
 
@@ -160,6 +161,75 @@ public sealed class CreateUserCommandValidatorTests
         var result = _validator.Validate(Valid with { Status = status });
 
         Assert.True(result.IsValid);
+    }
+
+    [Fact]
+    public void RejectsMissingProfile()
+    {
+        var result = _validator.Validate(Valid with { Profile = null });
+
+        AssertSingleError(result, "Profile", "NotNullValidator");
+    }
+
+    [Fact]
+    public void RejectsUndefinedProfile()
+    {
+        var result = _validator.Validate(Valid with { Profile = (UserProfile)42 });
+
+        AssertSingleError(result, "Profile", "EnumValidator");
+    }
+
+    [Theory]
+    [InlineData(UserProfile.Master)]
+    [InlineData(UserProfile.Manager)]
+    [InlineData(UserProfile.Buyer)]
+    [InlineData(UserProfile.Seller)]
+    public void AcceptsEveryDefinedProfile(UserProfile profile)
+    {
+        var result = _validator.Validate(Valid with { Profile = profile });
+
+        Assert.True(result.IsValid);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void RejectsMissingTemporaryPassword(string? password)
+    {
+        var result = _validator.Validate(Valid with { TemporaryPassword = password });
+
+        AssertSingleError(result, "TemporaryPassword", "NotEmptyValidator");
+    }
+
+    [Theory]
+    [InlineData(CreateUserCommand.MinPasswordLength - 1)]
+    [InlineData(CreateUserCommand.MaxPasswordLength + 1)]
+    public void RejectsTemporaryPasswordOutsideLengthLimits(int length)
+    {
+        var result = _validator.Validate(Valid with { TemporaryPassword = new string('p', length) });
+
+        AssertSingleError(result, "TemporaryPassword", "LengthValidator");
+    }
+
+    [Theory]
+    [InlineData(CreateUserCommand.MinPasswordLength)]
+    [InlineData(CreateUserCommand.MaxPasswordLength)]
+    public void AcceptsTemporaryPasswordAtLengthLimits(int length)
+    {
+        var result = _validator.Validate(Valid with { TemporaryPassword = new string('p', length) });
+
+        Assert.True(result.IsValid);
+    }
+
+    [Theory]
+    [InlineData("person@example.test", "person@example.test")]
+    [InlineData("  person@example.test  ", "PERSON@example.test")]
+    public void RejectsTemporaryPasswordEqualToTheEmail(string email, string password)
+    {
+        var result = _validator.Validate(Valid with { Email = email, TemporaryPassword = password });
+
+        AssertSingleError(result, "TemporaryPassword", "PredicateValidator", PasswordIsEmailError);
     }
 
     [Fact]

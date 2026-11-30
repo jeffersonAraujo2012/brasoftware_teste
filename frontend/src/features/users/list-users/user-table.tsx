@@ -5,6 +5,7 @@ import { formatDateTime } from "@/shared/utils/format-date";
 import type { User } from "../shared/user.types";
 import type { ListUsersParams, UserSortField } from "./list-users.types";
 import { listHref, toggledDirection } from "./list-params";
+import { UserProfileBadge } from "../shared/user-profile-badge";
 import { UserStatusBadge } from "../shared/user-status-badge";
 
 const COLUMNS: { field: UserSortField; label: string }[] = [
@@ -33,6 +34,10 @@ export function UserTable({ users, params, rowActions }: UserTableProps) {
                 <SortLink params={params} field={column.field} label={column.label} />
               </th>
             ))}
+            {/* The API does not sort by profile, so this header is not a link. */}
+            <th scope="col" className="px-4 py-3 text-left font-semibold text-slate-700">
+              Perfil
+            </th>
             <th scope="col" className="px-4 py-3">
               <span className="sr-only">Ações</span>
             </th>
@@ -47,6 +52,9 @@ export function UserTable({ users, params, rowActions }: UserTableProps) {
               <td className="px-4 py-3 whitespace-nowrap text-slate-600">{formatDateTime(user.createdAt)}</td>
               <td className="px-4 py-3">
                 <UserStatusBadge status={user.status} />
+              </td>
+              <td className="px-4 py-3">
+                <UserProfileBadge profile={user.profile} />
               </td>
               <td className="px-4 py-3 text-right whitespace-nowrap">
                 <Link href={`/users/${user.id}`} className="font-medium text-indigo-600 hover:text-indigo-500">

@@ -78,6 +78,12 @@ seeds AS (
                'parceiro.seed.test', 'parceiro.seed.test', 'loja.seed.test', 'loja.seed.test',
                'empresa.seed.test', 'empresa.seed.test'])[1 + pg_temp.seed_hash(i, 'domain') % 10] AS domain,
         CASE WHEN pg_temp.seed_hash(i, 'status') % 4 = 0 THEN 'inactive' ELSE 'active' END AS status,
+        -- About 5% managers, 15% buyers and 80% sellers; never master. Seeded users have no login account.
+        CASE
+            WHEN pg_temp.seed_hash(i, 'profile') % 20 = 0 THEN 'manager'
+            WHEN pg_temp.seed_hash(i, 'profile') % 20 < 4 THEN 'buyer'
+            ELSE 'seller'
+        END AS profile,
         -- Midnight in Brasília (UTC-3) on 2025-06-01, plus a day from 0 to 546 and a time of day.
         timestamptz '2025-06-01 03:00:00+00'
             + (pg_temp.seed_hash(i, 'day') % 547) * interval '1 day'
@@ -90,7 +96,7 @@ seeds AS (
         (123456 + i::bigint * 7919) % 1000000000 AS cpf_base
     FROM generate_series(1, 10000) AS i
 )
-INSERT INTO users (full_name, email, cpf, created_at, status)
+INSERT INTO users (full_name, email, cpf, created_at, status, profile)
 SELECT
     f.names[s.first_index]
         || CASE WHEN s.has_middle THEN ' ' || l.names[s.middle_index] ELSE '' END
@@ -101,7 +107,8 @@ SELECT
         || '@' || s.domain,
     pg_temp.seed_cpf(s.cpf_base),
     s.created_at,
-    s.status
+    s.status,
+    s.profile
 FROM seeds AS s
 CROSS JOIN first_list AS f
 CROSS JOIN last_list AS l

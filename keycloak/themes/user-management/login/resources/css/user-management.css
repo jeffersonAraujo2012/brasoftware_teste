@@ -1,0 +1,80 @@
+/* Colors of the web interface (Tailwind indigo and slate) applied to the PatternFly 5 login page. */
+:root {
+  --um-indigo-600: #4f46e5;
+  --um-indigo-700: #4338ca;
+  --um-slate-50: #f8fafc;
+  --um-slate-200: #e2e8f0;
+  --um-slate-600: #475569;
+  --um-slate-900: #0f172a;
+
+  --pf-v5-global--primary-color--100: var(--um-indigo-600);
+  --pf-v5-global--primary-color--200: var(--um-indigo-700);
+  --pf-v5-global--link--Color: var(--um-indigo-600);
+  --pf-v5-global--link--Color--hover: var(--um-indigo-700);
+  --pf-v5-global--FontFamily--text: "Segoe UI", system-ui, -apple-system, sans-serif;
+  --pf-v5-global--FontFamily--heading: "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+
+/* Page background: the soft slate of the interface, with a subtle indigo glow. */
+.pf-v5-c-login {
+  background: radial-gradient(circle at 20% 0%, #e0e7ff 0, transparent 45%), var(--um-slate-50);
+}
+
+/* Product name above the card. */
+.um-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--um-slate-900);
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  text-transform: none;
+}
+
+.um-brand::before {
+  content: "";
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, var(--um-indigo-600), #7c3aed);
+  box-shadow: 0 6px 16px rgba(79, 70, 229, 0.35);
+}
+
+/* Login card: rounded, light border and shadow, like the dialogs of the interface. */
+.pf-v5-c-login__main {
+  border: 1px solid var(--um-slate-200);
+  border-top: 4px solid var(--um-indigo-600);
+  border-radius: 14px;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.08);
+  overflow: hidden;
+}
+
+.pf-v5-c-login__main-header {
+  padding-bottom: 0;
+}
+
+.pf-v5-c-login__main-header .pf-v5-c-title {
+  color: var(--um-slate-900);
+  font-weight: 600;
+}
+
+.pf-v5-c-form__label-text {
+  color: var(--um-slate-600);
+  font-weight: 600;
+}
+
+.pf-v5-c-form-control {
+  --pf-v5-c-form-control--hover--after--BorderBottomColor: var(--um-indigo-600);
+  --pf-v5-c-form-control--focus--after--BorderBottomColor: var(--um-indigo-600);
+  border-radius: 8px;
+}
+
+.pf-v5-c-button.pf-m-primary {
+  border-radius: 8px;
+  font-weight: 600;
+}
+
+.pf-v5-c-login__main-footer-band {
+  background: transparent;
+}

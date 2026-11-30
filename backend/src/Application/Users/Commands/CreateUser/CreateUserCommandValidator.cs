@@ -28,5 +28,17 @@ public sealed class CreateUserCommandValidator : AbstractValidator<CreateUserCom
         RuleFor(x => x.Status)
             .NotNull()
             .IsInEnum();
+
+        RuleFor(x => x.Profile)
+            .NotNull()
+            .IsInEnum();
+
+        // Mirrors the realm password policy (length(8) and notUsername), so the person gets the message
+        // before the identity provider rejects the password.
+        RuleFor(x => x.TemporaryPassword)
+            .NotEmpty()
+            .Length(CreateUserCommand.MinPasswordLength, CreateUserCommand.MaxPasswordLength)
+            .Must((command, password) => !string.Equals(password, command.Email?.Trim(), StringComparison.OrdinalIgnoreCase))
+            .WithMessage("Temporary password must not be the e-mail.");
     }
 }

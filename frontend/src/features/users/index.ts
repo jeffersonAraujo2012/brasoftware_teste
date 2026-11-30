@@ -5,3 +5,4 @@ export { UserDetailsSection } from "./get-user/user-details-section";
 export { CreateUserDialog } from "./create-user/create-user-dialog";
 export { EditUserDialog } from "./update-user/edit-user-dialog";
 export { DeleteUserButton } from "./delete-user/delete-user-button";
+export { assignableProfiles, canDeleteUser, canEditUser, canManageUsers } from "./shared/user-permissions";

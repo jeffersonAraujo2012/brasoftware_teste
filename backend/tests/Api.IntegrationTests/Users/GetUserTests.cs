@@ -18,6 +18,37 @@ public sealed class GetUserTests(PostgresFixture postgres)
 {
     private const string MissingId = "999999";
 
+    // REVIEW: 0. Authentication and authorization, before binding: JwtBearer validates the Keycloak token (401)
+    // REVIEW:    and the ReadUsers policy accepts every profile.
+
+    [Fact]
+    public async Task WithoutTokenReturns401()
+    {
+        await using var factory = await ApiFactory.CreateAsync(postgres);
+        using var client = factory.CreateClient();
+        var (location, _) = await CreateUserAsync(client);
+
+        using var response = await client.SignedOut().GetAsync(location);
+
+        await ReadProblemAsync(response, HttpStatusCode.Unauthorized);
+    }
+
+    [Theory]
+    [InlineData("master")]
+    [InlineData("manager")]
+    [InlineData("buyer")]
+    [InlineData("seller")]
+    public async Task EveryProfileReads(string role)
+    {
+        await using var factory = await ApiFactory.CreateAsync(postgres);
+        using var client = factory.CreateClient();
+        var (location, _) = await CreateUserAsync(client);
+
+        using var response = await client.SignedInAs(role).GetAsync(location);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
     // REVIEW: 1. Binding: route {id} -> long. Failures stop here: [ApiController] -> FromModelState -> 400.
 
     [Fact]
@@ -94,7 +125,7 @@ public sealed class GetUserTests(PostgresFixture postgres)
             services.RemoveAll<IUserReadService>();
             services.AddScoped<IUserReadService, FailingReadService>();
         }));
-        using var client = failingFactory.CreateClient();
+        using var client = failingFactory.CreateAuthenticatedClient();
 
         using var response = await client.GetAsync($"/api/users/{MissingId}");
 
@@ -121,6 +152,7 @@ public sealed class GetUserTests(PostgresFixture postgres)
         Assert.Equal("person@example.test", found.GetProperty("email").GetString());
         Assert.Equal("01234567890", found.GetProperty("cpf").GetString());
         Assert.Equal("active", found.GetProperty("status").GetString());
+        Assert.Equal("seller", found.GetProperty("profile").GetString());
         Assert.Equal(created.GetProperty("createdAt").GetString(), found.GetProperty("createdAt").GetString());
     }
 

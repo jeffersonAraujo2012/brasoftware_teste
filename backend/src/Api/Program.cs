@@ -1,18 +1,23 @@
 using Api.Errors;
 using Api.OpenApi;
+using Api.Security;
+using Api.Seeding;
 using Api.Serialization;
 using Application;
 using Application.Time;
 using Infra;
 using Scalar.AspNetCore;
 
-var builder = WebApplication.CreateBuilder(args);
+// "dotnet Api.dll seed" runs the development seed (docker compose run --rm seed) instead of the web server.
+var seedMode = args.Contains(DevelopmentSeed.Command);
+var builder = WebApplication.CreateBuilder(args.Where(arg => arg != DevelopmentSeed.Command).ToArray());
 
 const string FrontendPolicy = "Frontend";
 builder.Services.AddControllers()
     .AddJsonOptions(options =>
     {
         options.JsonSerializerOptions.Converters.Add(new UserStatusJsonConverter());
+        options.JsonSerializerOptions.Converters.Add(new UserProfileJsonConverter());
         // Keep the original JsonException in ModelState instead of copying its message as client-safe text.
         // ApiProblemDetails.FromModelState classifies the failure by exception type.
         options.AllowInputFormatterExceptionMessages = false;
@@ -26,6 +31,8 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton(BusinessTimeZone.FromId(builder.Configuration[BusinessTimeZone.ConfigurationKey]));
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure();
+builder.Services.AddKeycloakAuthentication();
+builder.Services.AddHostedService<MasterUserBootstrapper>();
 builder.Services.AddOpenApi(options => options.AddSchemaTransformer<UserStatusSchemaTransformer>());
 builder.Services.AddCors(options =>
 {
@@ -36,16 +43,26 @@ builder.Services.AddCors(options =>
 
 var app = builder.Build();
 
+if (seedMode)
+{
+    return await DevelopmentSeed.RunAsync(app.Services, app.Configuration, CancellationToken.None);
+}
+
+app.UseExceptionHandler();
+app.UseStatusCodePages();
+app.UseCors(FrontendPolicy);
+app.UseAuthentication();
+app.UseAuthorization();
+
+// The API documentation stays open in Development; the routes it describes still require a token.
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
     app.MapScalarApiReference();
 }
 
-app.UseExceptionHandler();
-app.UseStatusCodePages();
-app.UseCors(FrontendPolicy);
 app.MapControllers();
 app.Run();
+return 0;
 
 public partial class Program { }

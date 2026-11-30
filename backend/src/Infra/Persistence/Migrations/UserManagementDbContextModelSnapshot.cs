@@ -53,6 +53,16 @@ namespace Infra.Persistence.Migrations
                         .HasColumnType("character varying(150)")
                         .HasColumnName("full_name");
 
+                    b.Property<Guid?>("IdentityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("identity_id");
+
+                    b.Property<string>("Profile")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("profile");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(8)
@@ -70,8 +80,14 @@ namespace Infra.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ux_users_email");
 
+                    b.HasIndex("IdentityId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_users_identity_id");
+
                     b.ToTable("users", null, t =>
                         {
+                            t.HasCheckConstraint("ck_users_profile", "profile IN ('master', 'manager', 'buyer', 'seller')");
+
                             t.HasCheckConstraint("ck_users_status", "status IN ('active', 'inactive')");
                         });
                 });

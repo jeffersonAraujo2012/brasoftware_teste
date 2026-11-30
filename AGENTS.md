@@ -49,6 +49,7 @@ Os testes de integração acompanham o caminho de uma requisição pela API. O e
 
   Um teste pertence à rota cujo comportamento ele verifica, mesmo que use outras rotas para preparar os dados (por exemplo, criar um usuário com `POST` antes de testar o `GET`). Testes que não dependem de uma rota ficam na raiz do projeto, em arquivos nomeados pelo assunto, como `HostingTests.cs` (OpenAPI e CORS) e `PostgresPersistenceTests.cs` (migrations e repositório). Helpers compartilhados ficam em `Fixtures/`.
 - **Ordem do fluxo da requisição.** Dentro de cada arquivo, os testes seguem as etapas na ordem em que a requisição passa por elas, e cada etapa reúne os testes que ela pode barrar ou alterar:
+  0. **Autenticação e autorização**: o JwtBearer valida o token do Keycloak (401) e a política da rota confere o perfil (403). As duas rodam antes do binding. Os testes usam tokens de `Fixtures/TestTokens.cs`, e o `ApiFactory` já entrega clientes autenticados como master.
   1. **Binding**: leitura da rota, da query string e do corpo JSON para o request. Falhas saem como 400 antes do controller.
   2. **Controller**: montagem do command ou da query enviados ao MediatR.
   3. **Pipeline do MediatR**: `LoggingBehavior` e `ValidationBehavior`, com o validator do command ou da query. Falhas saem como 400 pelo `ApiExceptionHandler`.

@@ -4,10 +4,11 @@ import Link from "next/link";
 import { useActionState, useEffect, useId } from "react";
 import { buttonStyles } from "@/shared/components/button-styles";
 import { CpfInput } from "@/shared/components/cpf-input";
+import { PROFILE_LABELS, type Profile } from "@/shared/auth/profiles";
 import type { UserFormState } from "./user-form.state";
 import { USER_STATUSES, type UserField } from "../user.types";
 import { STATUS_LABELS } from "../status-labels";
-import { MAX_EMAIL_LENGTH, MAX_FULL_NAME_LENGTH } from "./user-form.schema";
+import { MAX_EMAIL_LENGTH, MAX_FULL_NAME_LENGTH, MAX_PASSWORD_LENGTH } from "./user-form.schema";
 
 // A page form cancels by navigating; a dialog form cancels by closing itself.
 type CancelBehavior = { href: string } | { onCancel: () => void };
@@ -18,6 +19,10 @@ type UserFormProps = {
   submitLabel: string;
   cancel: CancelBehavior;
   onSaved?: (userId: number) => void;
+  // Profiles the signed-in person may assign: a manager never sees "Master".
+  profiles: readonly Profile[];
+  // Creating asks for the first password; editing never shows a password.
+  askPassword?: boolean;
   framed?: boolean;
   autoFocus?: boolean;
 };
@@ -28,6 +33,8 @@ export function UserForm({
   submitLabel,
   cancel,
   onSaved,
+  profiles,
+  askPassword = false,
   framed = true,
   autoFocus = false,
 }: UserFormProps) {
@@ -113,6 +120,49 @@ export function UserForm({
           ))}
         </select>
       </Field>
+
+      <Field
+        label="Perfil"
+        id={fieldId("profile")}
+        error={fieldErrors.profile}
+        hint="Define o que a pessoa pode fazer no sistema."
+      >
+        {/* Remounted on each submitted value for the same reason as the status select. */}
+        <select
+          key={values.profile}
+          id={fieldId("profile")}
+          name="profile"
+          defaultValue={values.profile}
+          {...describedBy(fieldId("profile"), fieldErrors.profile)}
+          className={inputClass(fieldErrors.profile)}
+        >
+          {profiles.map((profile) => (
+            <option key={profile} value={profile}>
+              {PROFILE_LABELS[profile]}
+            </option>
+          ))}
+        </select>
+      </Field>
+
+      {askPassword && (
+        <Field
+          label="Senha temporária"
+          id={fieldId("temporaryPassword")}
+          error={fieldErrors.temporaryPassword}
+          hint="Mínimo de 8 caracteres. A pessoa cria uma nova senha no primeiro acesso."
+        >
+          <input
+            id={fieldId("temporaryPassword")}
+            name="temporaryPassword"
+            type="password"
+            required
+            maxLength={MAX_PASSWORD_LENGTH}
+            autoComplete="new-password"
+            {...describedBy(fieldId("temporaryPassword"), fieldErrors.temporaryPassword)}
+            className={inputClass(fieldErrors.temporaryPassword)}
+          />
+        </Field>
+      )}
 
       <div className="flex justify-end gap-2 pt-2">
         {"href" in cancel ? (
