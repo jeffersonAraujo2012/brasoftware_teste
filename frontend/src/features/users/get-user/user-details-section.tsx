@@ -4,6 +4,7 @@ import { formatCpf } from "@/shared/utils/cpf";
 import { formatDateTime } from "@/shared/utils/format-date";
 import { loadUserOrNotFound } from "./get-user.api";
 import type { User } from "../shared/user.types";
+import { UserProfileBadge } from "../shared/user-profile-badge";
 import { UserStatusBadge } from "../shared/user-status-badge";
 
 type UserDetailsSectionProps = {
@@ -32,6 +33,12 @@ export async function UserDetailsSection({ params, actions }: UserDetailsSection
           <dt className="text-sm text-slate-500">Status</dt>
           <dd className="mt-1">
             <UserStatusBadge status={user.status} />
+          </dd>
+        </div>
+        <div>
+          <dt className="text-sm text-slate-500">Perfil</dt>
+          <dd className="mt-1">
+            <UserProfileBadge profile={user.profile} />
           </dd>
         </div>
       </dl>

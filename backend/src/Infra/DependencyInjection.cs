@@ -2,6 +2,7 @@ using System.ClientModel;
 using System.ClientModel.Primitives;
 using Application.Users.Interfaces;
 using Infra.Ai;
+using Infra.Identity;
 using Infra.Persistence;
 using Infra.Persistence.ReadServices;
 using Infra.Persistence.Repositories;
@@ -33,6 +34,18 @@ public static class DependencyInjection
         });
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IUserReadService, UserReadService>();
+
+        services.AddSingleton(provider => KeycloakSettings.From(provider.GetRequiredService<IConfiguration>()));
+        services.AddSingleton<KeycloakAdminTokenSource>();
+        services.AddHttpClient<KeycloakIdentityProvider>((provider, client) =>
+        {
+            client.BaseAddress = new Uri(provider.GetRequiredService<KeycloakSettings>().InternalUrl.TrimEnd('/') + "/");
+            client.Timeout = TimeSpan.FromSeconds(10);
+        });
+        services.AddScoped<IIdentityProvider>(provider =>
+            provider.GetRequiredService<KeycloakSettings>().CanManageAccounts
+                ? provider.GetRequiredService<KeycloakIdentityProvider>()
+                : new DisabledIdentityProvider());
         services.AddSingleton<IUserSearchInterpreter>(provider =>
         {
             var settings = OpenAiSettings.From(provider.GetRequiredService<IConfiguration>());

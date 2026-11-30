@@ -5,7 +5,8 @@ using Microsoft.OpenApi;
 
 namespace Api.OpenApi;
 
-// UserStatusJsonConverter serializes the enum as text, which the default schema generator cannot see.
+// UserStatusJsonConverter and UserProfileJsonConverter serialize the enums as text, which the default
+// schema generator cannot see.
 internal sealed class UserStatusSchemaTransformer : IOpenApiSchemaTransformer
 {
     public Task TransformAsync(OpenApiSchema schema, OpenApiSchemaTransformerContext context,
@@ -13,12 +14,22 @@ internal sealed class UserStatusSchemaTransformer : IOpenApiSchemaTransformer
     {
         if (context.JsonTypeInfo.Type == typeof(UserStatus))
         {
-            schema.Type = JsonSchemaType.String;
-            schema.Format = null;
-            schema.Pattern = null;
-            schema.Enum = [JsonValue.Create("active"), JsonValue.Create("inactive")];
+            AsTextEnum(schema, "active", "inactive");
+        }
+
+        if (context.JsonTypeInfo.Type == typeof(UserProfile))
+        {
+            AsTextEnum(schema, "master", "manager", "buyer", "seller");
         }
 
         return Task.CompletedTask;
+    }
+
+    private static void AsTextEnum(OpenApiSchema schema, params string[] values)
+    {
+        schema.Type = JsonSchemaType.String;
+        schema.Format = null;
+        schema.Pattern = null;
+        schema.Enum = [.. values.Select(value => (JsonNode)JsonValue.Create(value))];
     }
 }

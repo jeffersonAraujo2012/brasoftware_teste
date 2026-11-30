@@ -64,7 +64,7 @@ backend/
 
 | Componente | Responsabilidade | Referências diretas entre projetos de produção |
 | --- | --- | --- |
-| `Domain` | Entidade `User`, enum `UserStatus`, objetos de valor `Cpf` e `Email` e invariantes de domínio. | Nenhuma |
+| `Domain` | Entidade `User`, enums `UserStatus` e `UserProfile`, objetos de valor `Cpf` e `Email` e invariantes de domínio. | Nenhuma |
 | `Application` | Casos de uso separados em commands e queries, contratos de persistência e de leitura, DTOs, validação e logging do pipeline. | `Domain` |
 | `Api` | Camada externa. Controllers, contratos HTTP, OpenAPI, mapeamento de erros e composição da injeção de dependências. | `Application` e `Infra` |
 | `Infra` | Camada externa. Implementação do repositório e do serviço de leitura, configuração do PostgreSQL e do EF Core, mapeamentos e migrations. | `Application` e `Domain` |
@@ -91,8 +91,48 @@ Valide também os parâmetros de `ListUsersQuery` com FluentValidation. A `Infra
 | `cpf` | `varchar(11)`, único | Obrigatório. Aceite 11 dígitos ASCII ou a máscara `000.000.000-00`. Valide os dígitos verificadores, rejeite sequências repetidas e armazene como texto de 11 dígitos, preservando zeros à esquerda. |
 | `createdAt` | `timestamptz` | Gerada pelo servidor na criação, em UTC. A resposta usa ISO 8601 e o valor é preservado em atualizações. |
 | `status` | `varchar(8)` | Valores `active` ou `inactive`. O cadastro assume `active` quando o campo for omitido. A atualização exige o campo. |
+| `profile` | `varchar(8)` | Obrigatório no cadastro e na atualização. Valores `master`, `manager` (gerente), `buyer` (comprador) ou `seller` (vendedor). Cada perfil é também um papel do realm no Keycloak. |
+| `temporaryPassword` | Não é gravada na aplicação | Só no cadastro. De 8 a 128 caracteres e diferente do e-mail, como pede a política do realm. Vai direto para o Keycloak, que pede uma senha nova no primeiro login. Nunca aparece nas respostas. |
+| — | `identity_id uuid`, único, opcional | Id da conta de login no Keycloak. Não aparece no contrato. Fica vazio para usuários criados antes do login existir, como os da seed, que não entram na aplicação. |
 
-A migration inicial cria a tabela `users`, com as colunas `id`, `full_name`, `email`, `cpf`, `created_at` e `status`, restrição para os dois valores de status e índices únicos `ux_users_email` e `ux_users_cpf`. A `Infra` traduz violações desses índices em conflitos da aplicação, inclusive em gravações simultâneas. A exclusão remove o registro. Alterar o status para `inactive` mantém o usuário disponível para consulta.
+A migration inicial cria a tabela `users`, com as colunas `id`, `full_name`, `email`, `cpf`, `created_at` e `status`, restrição para os dois valores de status e índices únicos `ux_users_email` e `ux_users_cpf`. A migration `AddUserProfileAndIdentity` acrescenta:
+
+- `profile`, com uma restrição para os quatro valores;
+- `identity_id`, com o índice único `ux_users_identity_id`.
+
+Os usuários que já existiam passam a ter o perfil `seller`.
+
+A `Infra` traduz violações dos índices de e-mail e CPF em conflitos da aplicação, inclusive em gravações simultâneas. A exclusão remove o registro. Alterar o status para `inactive` mantém o usuário disponível para consulta.
+
+## Autenticação e autorização
+
+Todas as rotas exigem um access token do Keycloak no cabeçalho `Authorization: Bearer <token>`. O token é um JWT assinado com RS256. A API confere localmente:
+
+- a assinatura, com as chaves públicas do realm (JWKS) baixadas uma vez e guardadas em cache;
+- o emissor, o público `user-management-api` e a validade.
+
+Ela não consulta o Keycloak a cada requisição. O access token vale 5 minutos. Os perfis chegam na claim `roles`.
+
+| Rota | Quem pode |
+| --- | --- |
+| `GET /api/users` e `GET /api/users/{id}` | Todos os perfis |
+| `POST /api/users` e `PUT /api/users/{id}` | `master` e `manager`. Um `manager` não cria nem edita usuários `master` e não transforma ninguém em `master`. |
+| `DELETE /api/users/{id}` | Só `master`, e nunca a própria conta |
+
+**Sincronização com o Keycloak:** cada cadastro, edição e exclusão mantém a conta de login igual ao usuário:
+
+| Operação | Efeito na conta |
+| --- | --- |
+| Cadastro | Cria a conta, com o e-mail como nome de usuário, a senha temporária e o papel do perfil |
+| Edição | Atualiza a conta. Inativar o usuário ou trocar o perfil encerra as sessões abertas, então a mudança vale em até 5 minutos, o tempo de vida do access token. |
+| Exclusão | Apaga a conta |
+
+O Keycloak é chamado antes do banco:
+
+- se ele estiver indisponível, nada muda e a resposta é `503`;
+- se o banco recusar a operação depois, por exemplo por um CPF repetido, a mudança no Keycloak é desfeita.
+
+**Master inicial:** na primeira subida sem nenhum master, a API cria um com os dados de `Bootstrap:Master` (`MASTER_*` no `.env`).
 
 ## Contrato HTTP
 
@@ -104,7 +144,7 @@ A migration inicial cria a tabela `users`, com as colunas `id`, `full_name`, `em
 | `PUT /api/users/{id}` | `UpdateUserCommand` | `200 OK`, usuário atualizado. Substitui todos os campos editáveis. |
 | `DELETE /api/users/{id}` | `DeleteUserCommand` | `204 No Content`, sem corpo. |
 
-Os corpos de `POST` e `PUT` são JSON. `PUT` exige `fullName`, `email`, `cpf` e `status`. O ID da atualização vem da rota. Os DTOs de entrada expõem apenas campos editáveis.
+Os corpos de `POST` e `PUT` são JSON. `POST` exige `fullName`, `email`, `cpf`, `profile` e `temporaryPassword`. `PUT` exige `fullName`, `email`, `cpf`, `status` e `profile`. O ID da atualização vem da rota. Os DTOs de entrada expõem apenas campos editáveis.
 
 Exemplo de cadastro com dados fictícios:
 
@@ -112,7 +152,9 @@ Exemplo de cadastro com dados fictícios:
 {
   "fullName": "Sample Person",
   "email": "person@example.test",
-  "cpf": "123.456.789-09"
+  "cpf": "123.456.789-09",
+  "profile": "seller",
+  "temporaryPassword": "Temp#2026"
 }
 ```
 
@@ -125,7 +167,8 @@ Exemplo do corpo retornado na criação e na consulta individual:
   "email": "person@example.test",
   "cpf": "12345678909",
   "createdAt": "2026-11-25T15:00:00Z",
-  "status": "active"
+  "status": "active",
+  "profile": "seller"
 }
 ```
 
@@ -189,10 +232,12 @@ As falhas retornam `application/problem+json` com `status`, `title` e `traceId`.
 | Código | Quando retornar |
 | --- | --- |
 | `400 Bad Request` | JSON malformado, ID inválido ou campos e parâmetros reprovados pela validação. |
+| `401 Unauthorized` | Sem token, ou com token inválido, vencido, de outro emissor ou para outro público. O cabeçalho `WWW-Authenticate` indica `Bearer`. |
+| `403 Forbidden` | O perfil do token não permite a operação, como um vendedor cadastrando, um gerente editando um master ou um master excluindo a própria conta. O `title` explica o motivo. |
 | `404 Not Found` | ID válido sem registro em consulta individual, atualização ou exclusão. |
-| `409 Conflict` | E-mail ou CPF já cadastrado em outro registro. A extensão `field` contém `email` ou `cpf`. |
+| `409 Conflict` | E-mail ou CPF já cadastrado em outro registro, ou e-mail que já tem uma conta no Keycloak. A extensão `field` contém `email` ou `cpf`. |
 | `422 Unprocessable Entity` | `aiText` que não vira um filtro de usuários. A extensão `reason` traz o motivo escrito pela IA, ou `null`. |
-| `503 Service Unavailable` | Busca com `aiText` quando a IA está inoperante: sem chave, erro ou demora da OpenAI. Os demais filtros continuam disponíveis. |
+| `503 Service Unavailable` | Busca com `aiText` quando a IA está inoperante: sem chave, erro ou demora da OpenAI. Os demais filtros continuam disponíveis. Também em cadastro, edição e exclusão quando o Keycloak está indisponível; nesse caso, nada é alterado. |
 | `500 Internal Server Error` | Falha inesperada. Retorne mensagem genérica e registre a ocorrência com o identificador de rastreamento. |
 
 Disponibilize OpenAPI no ambiente `Development`. Configure as origens permitidas em `Cors:AllowedOrigins` quando a interface rodar em outra origem. Use dados fictícios na demonstração e evite registrar corpos, CPF e e-mail nos logs.

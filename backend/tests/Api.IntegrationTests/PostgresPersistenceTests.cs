@@ -15,13 +15,13 @@ namespace Api.IntegrationTests;
 public sealed class PostgresPersistenceTests(PostgresFixture postgres)
 {
     private static readonly DateTime CreatedAt = new(2026, 1, 1, 10, 0, 0, DateTimeKind.Utc);
+    private static readonly Guid IdentityId = Guid.Parse("6f1d2a8e-3c4b-4d5e-9f60-7a8b9c0d1e2f");
 
     [Fact]
     public async Task MigrationCreatesUsersWithUtcTimestamp()
     {
         await using var factory = await ApiFactory.CreateAsync(postgres);
-        var user = User.Create("Sample Person", Email.Create("person@example.test"),
-            Cpf.Create("01234567890"), CreatedAt, UserStatus.Inactive);
+        var user = NewUser(status: UserStatus.Inactive);
 
         await InsertAsync(factory, user);
 
@@ -37,15 +37,38 @@ public sealed class PostgresPersistenceTests(PostgresFixture postgres)
     }
 
     [Theory]
+    [InlineData(UserProfile.Master, "master")]
+    [InlineData(UserProfile.Manager, "manager")]
+    [InlineData(UserProfile.Buyer, "buyer")]
+    [InlineData(UserProfile.Seller, "seller")]
+    public async Task ProfileAndLoginAccountAreStoredAndReadBack(UserProfile profile, string storedValue)
+    {
+        await using var factory = await ApiFactory.CreateAsync(postgres);
+        var user = NewUser(profile: profile);
+        user.LinkIdentity(IdentityId);
+
+        await InsertAsync(factory, user);
+
+        await using var scope = factory.Services.CreateAsyncScope();
+        var database = scope.ServiceProvider.GetRequiredService<UserManagementDbContext>();
+        var reloaded = await database.Users.AsNoTracking().SingleAsync(stored => stored.Id == user.Id);
+        Assert.Equal(profile, reloaded.Profile);
+        Assert.Equal(IdentityId, reloaded.IdentityId);
+        var raw = await database.Database
+            .SqlQuery<string>($"SELECT profile AS \"Value\" FROM users WHERE id = {user.Id}")
+            .SingleAsync();
+        Assert.Equal(storedValue, raw);
+    }
+
+    [Theory]
     [InlineData("PERSON@EXAMPLE.TEST", "12345678909", "email")]
     [InlineData("other@example.test", "012.345.678-90", "cpf")]
     public async Task UniqueIndexesReportConflictField(string email, string cpf, string expectedField)
     {
         await using var factory = await ApiFactory.CreateAsync(postgres);
-        await InsertAsync(factory, User.Create("Sample Person", Email.Create("person@example.test"),
-            Cpf.Create("01234567890"), CreatedAt, UserStatus.Active));
+        await InsertAsync(factory, NewUser());
         var candidate = User.Create("Another Person", Email.Create(email), Cpf.Create(cpf),
-            CreatedAt, UserStatus.Active);
+            CreatedAt, UserStatus.Active, UserProfile.Seller);
 
         var error = await Assert.ThrowsAsync<UserConflictException>(() => InsertAsync(factory, candidate));
 
@@ -53,27 +76,60 @@ public sealed class PostgresPersistenceTests(PostgresFixture postgres)
     }
 
     [Fact]
-    public async Task MigrationRejectsInvalidStatusAtDatabase()
+    public async Task TwoUsersCannotShareALoginAccount()
     {
         await using var factory = await ApiFactory.CreateAsync(postgres);
-        var user = User.Create("Sample Person", Email.Create("person@example.test"),
-            Cpf.Create("01234567890"), CreatedAt, UserStatus.Active);
+        var first = NewUser();
+        first.LinkIdentity(IdentityId);
+        await InsertAsync(factory, first);
+        var second = User.Create("Another Person", Email.Create("other@example.test"), Cpf.Create("52998224725"),
+            CreatedAt, UserStatus.Active, UserProfile.Seller);
+        second.LinkIdentity(IdentityId);
+
+        var error = await Assert.ThrowsAsync<DbUpdateException>(() => InsertAsync(factory, second));
+
+        Assert.Equal(PostgresErrorCodes.UniqueViolation, Assert.IsType<PostgresException>(error.InnerException).SqlState);
+    }
+
+    [Theory]
+    [InlineData("status", "pending")]
+    [InlineData("profile", "admin")]
+    public async Task MigrationRejectsValuesOutsideTheContractAtDatabase(string column, string value)
+    {
+        await using var factory = await ApiFactory.CreateAsync(postgres);
+        var user = NewUser();
         await InsertAsync(factory, user);
 
         await using var scope = factory.Services.CreateAsyncScope();
         var database = scope.ServiceProvider.GetRequiredService<UserManagementDbContext>();
+        // The column name comes from the test data, never from input, so it can be part of the SQL text.
+#pragma warning disable EF1002
         var error = await Assert.ThrowsAsync<PostgresException>(() =>
-            database.Database.ExecuteSqlInterpolatedAsync($"UPDATE users SET status = 'pending' WHERE id = {user.Id}"));
+            database.Database.ExecuteSqlRawAsync($"UPDATE users SET {column} = @value WHERE id = @id",
+                new NpgsqlParameter("value", value), new NpgsqlParameter("id", user.Id)));
+#pragma warning restore EF1002
 
         Assert.Equal(PostgresErrorCodes.CheckViolation, error.SqlState);
+    }
+
+    [Fact]
+    public async Task FindsWhetherAProfileHasAnyUser()
+    {
+        await using var factory = await ApiFactory.CreateAsync(postgres);
+        await InsertAsync(factory, NewUser(profile: UserProfile.Manager));
+
+        await using var scope = factory.Services.CreateAsyncScope();
+        var repository = scope.ServiceProvider.GetRequiredService<IUserRepository>();
+
+        Assert.True(await repository.AnyWithProfileAsync(UserProfile.Manager, CancellationToken.None));
+        Assert.False(await repository.AnyWithProfileAsync(UserProfile.Master, CancellationToken.None));
     }
 
     [Fact]
     public async Task UpdateOfConcurrentlyDeletedUserReportsNotFound()
     {
         await using var factory = await ApiFactory.CreateAsync(postgres);
-        var user = User.Create("Sample Person", Email.Create("person@example.test"),
-            Cpf.Create("01234567890"), CreatedAt, UserStatus.Active);
+        var user = NewUser();
         await InsertAsync(factory, user);
 
         await using var reader = factory.Services.CreateAsyncScope();
@@ -87,10 +143,14 @@ public sealed class PostgresPersistenceTests(PostgresFixture postgres)
         Assert.NotNull(deleted);
         await deletingRepository.DeleteAsync(deleted, CancellationToken.None);
 
-        original.Update("Changed Name", original.Email, original.Cpf, UserStatus.Inactive);
+        original.Update("Changed Name", original.Email, original.Cpf, UserStatus.Inactive, UserProfile.Buyer);
 
         await Assert.ThrowsAsync<UserNotFoundException>(() => repository.UpdateAsync(original, CancellationToken.None));
     }
+
+    private static User NewUser(UserStatus status = UserStatus.Active, UserProfile profile = UserProfile.Seller)
+        => User.Create("Sample Person", Email.Create("person@example.test"), Cpf.Create("01234567890"),
+            CreatedAt, status, profile);
 
     private static async Task InsertAsync(ApiFactory factory, User user)
     {

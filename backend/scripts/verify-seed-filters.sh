@@ -2,11 +2,13 @@
 # Checks the list filters against the seeded data (backend/scripts/seed-users.sql): for each query, the API's
 # totalItems must match a count made directly in PostgreSQL with days in Brasília time. The "utc" column shows
 # what a filter that used UTC days would return, so a difference there proves the query crosses midnight.
-# Run from the repository root, with the API and the database up: bash backend/scripts/verify-seed-filters.sh
+# Run from the repository root, with the API and the database up, passing an access token of any profile:
+#   TOKEN=<access token> bash backend/scripts/verify-seed-filters.sh
 set -uo pipefail
+: "${TOKEN:?Set TOKEN to an access token; every API route requires one.}"
 API_URL="${API_URL:-http://127.0.0.1:5080}"
 sql() { docker compose exec -T postgres sh -c "psql -U \"\$POSTGRES_USER\" -d \"\$POSTGRES_DB\" -At -c \"$1\""; }
-api() { curl -s "$API_URL/api/users?pageSize=1&$1" | grep -o '"totalItems":[0-9]*' | cut -d: -f2; }
+api() { curl -s -H "Authorization: Bearer $TOKEN" "$API_URL/api/users?pageSize=1&$1" | grep -o '"totalItems":[0-9]*' | cut -d: -f2; }
 brt="(created_at AT TIME ZONE 'America/Sao_Paulo')::date"
 utc="(created_at AT TIME ZONE 'UTC')::date"
 ok=0; bad=0; differ=0

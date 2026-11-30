@@ -30,6 +30,46 @@ public sealed class ListUsersTests(PostgresFixture postgres)
         new(1, "Taylor Young", "z@example.test", "12345678909", 2, UserStatus.Inactive)
     ];
 
+    // REVIEW: 0. Authentication and authorization, before binding: JwtBearer validates the Keycloak token (401)
+    // REVIEW:    and the ReadUsers policy accepts every profile; a valid token without a profile gets 403.
+
+    [Fact]
+    public async Task WithoutTokenReturns401()
+    {
+        await using var factory = await ApiFactory.CreateAsync(postgres);
+        using var client = factory.CreateClient().SignedOut();
+
+        using var response = await client.GetAsync("/api/users");
+
+        await ReadProblemAsync(response, HttpStatusCode.Unauthorized);
+    }
+
+    [Theory]
+    [InlineData("master")]
+    [InlineData("manager")]
+    [InlineData("buyer")]
+    [InlineData("seller")]
+    public async Task EveryProfileLists(string role)
+    {
+        await using var factory = await ApiFactory.CreateAsync(postgres);
+        using var client = factory.CreateClient().SignedInAs(role);
+
+        using var response = await client.GetAsync("/api/users");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task TokenWithoutProfileReturns403()
+    {
+        await using var factory = await ApiFactory.CreateAsync(postgres);
+        using var client = factory.CreateClient().SignedInAs(role: null);
+
+        using var response = await client.GetAsync("/api/users");
+
+        await ReadProblemAsync(response, HttpStatusCode.Forbidden);
+    }
+
     // REVIEW: 1. Binding: query string -> ListUsersRequest, which fills omitted parameters with the defaults.
     // REVIEW:    Failures stop here: [ApiController] -> FromModelState -> 400.
 
@@ -128,7 +168,7 @@ public sealed class ListUsersTests(PostgresFixture postgres)
     {
         var interpreter = new FakeInterpreter((_, _) => throw new InvalidOperationException("must not be called"));
         await using var factory = await ApiFactory.CreateAsync(postgres);
-        using var client = WithInterpreter(factory, interpreter).CreateClient();
+        using var client = WithInterpreter(factory, interpreter).CreateAuthenticatedClient();
 
         using var response = await client.GetAsync("/api/users?aiText=inactive%20users&page=0");
 
@@ -147,7 +187,7 @@ public sealed class ListUsersTests(PostgresFixture postgres)
     {
         var interpreter = new FakeInterpreter((_, _) => throw new InvalidOperationException("must not be called"));
         await using var factory = await CreateFilterSeededFactoryAsync();
-        using var client = WithInterpreter(factory, interpreter).CreateClient();
+        using var client = WithInterpreter(factory, interpreter).CreateAuthenticatedClient();
 
         var page = await ReadPageAsync(client, "?status=inactive&createdFrom=2026-10-01");
 
@@ -160,7 +200,7 @@ public sealed class ListUsersTests(PostgresFixture postgres)
     {
         var interpreter = new FakeInterpreter((_, _) => throw new InvalidOperationException("must not be called"));
         await using var factory = await CreateFilterSeededFactoryAsync();
-        using var client = WithInterpreter(factory, interpreter).CreateClient();
+        using var client = WithInterpreter(factory, interpreter).CreateAuthenticatedClient();
 
         var page = await ReadPageAsync(client, "?aiText=%20%20&name=maria");
 
@@ -173,7 +213,7 @@ public sealed class ListUsersTests(PostgresFixture postgres)
     {
         var interpreter = Understanding(new UserFilter());
         await using var factory = await ApiFactory.CreateAsync(postgres);
-        using var client = WithInterpreter(factory, interpreter, new FixedTimeProvider(Now)).CreateClient();
+        using var client = WithInterpreter(factory, interpreter, new FixedTimeProvider(Now)).CreateAuthenticatedClient();
 
         await ReadPageAsync(client, "?aiText=%20%20inactive%20users%20%20");
 
@@ -187,7 +227,7 @@ public sealed class ListUsersTests(PostgresFixture postgres)
         var filter = new UserFilter(Status: UserStatus.Inactive,
             CreatedFrom: new DateOnly(2026, 10, 1), CreatedTo: new DateOnly(2026, 10, 31));
         await using var factory = await CreateFilterSeededFactoryAsync();
-        using var client = WithInterpreter(factory, Understanding(filter)).CreateClient();
+        using var client = WithInterpreter(factory, Understanding(filter)).CreateAuthenticatedClient();
 
         var page = await ReadPageAsync(client, "?aiText=inactive%20users%20from%20October");
 
@@ -199,7 +239,7 @@ public sealed class ListUsersTests(PostgresFixture postgres)
     {
         var filter = new UserFilter(Email: "@partner");
         await using var factory = await CreateFilterSeededFactoryAsync();
-        using var client = WithInterpreter(factory, Understanding(filter)).CreateClient();
+        using var client = WithInterpreter(factory, Understanding(filter)).CreateAuthenticatedClient();
 
         var page = await ReadPageAsync(client,
             "?aiText=partner%20users&name=maria&status=inactive&createdFrom=2026-11-01&createdTo=2026-11-30");
@@ -219,7 +259,7 @@ public sealed class ListUsersTests(PostgresFixture postgres)
         var interpreter = new FakeInterpreter((_, _) =>
             UserSearchInterpretation.Unsupported("Esta busca só lê dados."));
         await using var factory = await ApiFactory.CreateAsync(postgres);
-        using var client = WithInterpreter(factory, interpreter).CreateClient();
+        using var client = WithInterpreter(factory, interpreter).CreateAuthenticatedClient();
 
         using var response = await client.GetAsync("/api/users?aiText=delete%20inactive%20users");
 
@@ -234,7 +274,7 @@ public sealed class ListUsersTests(PostgresFixture postgres)
     public async Task InvalidFilterFromTheAiReturns422WithoutAReason(UserFilter filter)
     {
         await using var factory = await ApiFactory.CreateAsync(postgres);
-        using var client = WithInterpreter(factory, Understanding(filter)).CreateClient();
+        using var client = WithInterpreter(factory, Understanding(filter)).CreateAuthenticatedClient();
 
         using var response = await client.GetAsync("/api/users?aiText=users%20from%20October");
 
@@ -255,7 +295,7 @@ public sealed class ListUsersTests(PostgresFixture postgres)
         var interpreter = new FakeInterpreter((_, _) =>
             throw new UserSearchInterpreterUnavailableException("provider down"));
         await using var factory = await ApiFactory.CreateAsync(postgres);
-        using var client = WithInterpreter(factory, interpreter).CreateClient();
+        using var client = WithInterpreter(factory, interpreter).CreateAuthenticatedClient();
 
         using var response = await client.GetAsync("/api/users?aiText=maria");
 
@@ -540,7 +580,7 @@ public sealed class ListUsersTests(PostgresFixture postgres)
             foreach (var seed in seeds)
             {
                 database.Users.Add(User.Create(seed.FullName, Email.Create(seed.Email), Cpf.Create(seed.Cpf),
-                    seed.CreatedAt, seed.Status));
+                    seed.CreatedAt, seed.Status, UserProfile.Seller));
                 await database.SaveChangesAsync();
             }
 
@@ -568,7 +608,8 @@ public sealed class ListUsersTests(PostgresFixture postgres)
                     Email.Create(seed.Email),
                     Cpf.Create(seed.Cpf),
                     new DateTime(2026, 1, seed.Day, 10, 0, 0, DateTimeKind.Utc),
-                    seed.Status);
+                    seed.Status,
+                    UserProfile.Seller);
                 database.Users.Add(user);
                 await database.SaveChangesAsync();
             }

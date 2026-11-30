@@ -1,6 +1,7 @@
 using Application.Exceptions;
 using Application.Users.Interfaces;
 using Domain.Entities;
+using Domain.Enums;
 using Infra.Persistence.Configurations;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -11,6 +12,9 @@ internal sealed class UserRepository(UserManagementDbContext database) : IUserRe
 {
     public Task<User?> GetByIdAsync(long id, CancellationToken cancellationToken)
         => database.Users.SingleOrDefaultAsync(user => user.Id == id, cancellationToken);
+
+    public Task<bool> AnyWithProfileAsync(UserProfile profile, CancellationToken cancellationToken)
+        => database.Users.AnyAsync(user => user.Profile == profile, cancellationToken);
 
     public Task AddAsync(User user, CancellationToken cancellationToken)
     {

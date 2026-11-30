@@ -13,7 +13,7 @@ public sealed class UpdateUserCommandValidatorTests
     private const string CpfError = "CPF must be valid.";
 
     private static readonly UpdateUserCommand Valid =
-        new(1, "Sample Person", "person@example.test", "012.345.678-90", UserStatus.Inactive);
+        new(1, "Sample Person", "person@example.test", "012.345.678-90", UserStatus.Inactive, UserProfile.Buyer);
 
     private readonly UpdateUserCommandValidator _validator = new();
 
@@ -184,6 +184,34 @@ public sealed class UpdateUserCommandValidatorTests
     }
 
     [Fact]
+    public void RejectsMissingProfile()
+    {
+        var result = _validator.Validate(Valid with { Profile = null });
+
+        AssertSingleError(result, "Profile", "NotNullValidator");
+    }
+
+    [Fact]
+    public void RejectsUndefinedProfile()
+    {
+        var result = _validator.Validate(Valid with { Profile = (UserProfile)42 });
+
+        AssertSingleError(result, "Profile", "EnumValidator");
+    }
+
+    [Theory]
+    [InlineData(UserProfile.Master)]
+    [InlineData(UserProfile.Manager)]
+    [InlineData(UserProfile.Buyer)]
+    [InlineData(UserProfile.Seller)]
+    public void AcceptsEveryDefinedProfile(UserProfile profile)
+    {
+        var result = _validator.Validate(Valid with { Profile = profile });
+
+        Assert.True(result.IsValid);
+    }
+
+    [Fact]
     public void AcceptsCommandWithEveryFieldValid()
     {
         var result = _validator.Validate(Valid);
@@ -194,12 +222,12 @@ public sealed class UpdateUserCommandValidatorTests
     [Fact]
     public void ReportsEveryInvalidFieldAtOnce()
     {
-        var command = new UpdateUserCommand(0, "", "no-at-sign", "111.111.111-11", null);
+        var command = new UpdateUserCommand(0, "", "no-at-sign", "111.111.111-11", null, null);
 
         var result = _validator.Validate(command);
 
         Assert.Equal(
-            ["Cpf", "Email", "FullName", "Id", "Status"],
+            ["Cpf", "Email", "FullName", "Id", "Profile", "Status"],
             result.Errors.Select(error => error.PropertyName).Order());
     }
 

@@ -31,5 +31,9 @@ public sealed class UpdateUserCommandValidator : AbstractValidator<UpdateUserCom
         RuleFor(x => x.Status)
             .NotNull()
             .IsInEnum();
+
+        RuleFor(x => x.Profile)
+            .NotNull()
+            .IsInEnum();
     }
 }

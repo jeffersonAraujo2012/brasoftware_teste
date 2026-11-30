@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
+import { UserMenu } from "@/features/auth";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -16,6 +18,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <Link href="/users" className="text-lg font-semibold text-slate-900">
               Gestão de Usuários
             </Link>
+            {/* Reads the session cookie, so it renders at request time, inside its own Suspense boundary. */}
+            <Suspense fallback={null}>
+              <UserMenu />
+            </Suspense>
           </div>
         </header>
         <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8">{children}</main>

@@ -17,7 +17,9 @@ internal sealed class UserReadService(UserManagementDbContext database, Business
         user.Email.Value,
         user.Cpf.Value,
         user.CreatedAt,
-        user.Status);
+        user.Status,
+        user.Profile,
+        user.IdentityId);
 
     public Task<UserDto?> GetByIdAsync(long id, CancellationToken cancellationToken)
         => database.Users

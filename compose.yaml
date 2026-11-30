@@ -23,6 +23,39 @@ services:
       timeout: 3s
       retries: 12
 
+  # Identity provider: login page, 2FA, sessions and the four profiles as realm roles.
+  # Dev mode keeps Keycloak's own data in a volume; the realm in keycloak/realm is imported on first start.
+  # Tokens always carry the public address (KC_HOSTNAME) as issuer, while containers reach Keycloak
+  # through the internal network (http://keycloak:8080) for token, key and admin calls.
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.4.7
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Set KEYCLOAK_ADMIN_PASSWORD in the local .env file}
+      KC_HOSTNAME: http://localhost:${KEYCLOAK_PORT:-8180}
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HEALTH_ENABLED: "true"
+      # Placeholders of the realm file.
+      APP_URL: ${APP_URL:-http://localhost:3000}
+      KC_WEB_CLIENT_SECRET: ${KEYCLOAK_WEB_CLIENT_SECRET:?Set KEYCLOAK_WEB_CLIENT_SECRET in the local .env file}
+      KC_API_CLIENT_SECRET: ${KEYCLOAK_API_CLIENT_SECRET:?Set KEYCLOAK_API_CLIENT_SECRET in the local .env file}
+    ports:
+      - "127.0.0.1:${KEYCLOAK_PORT:-8180}:8080"
+    volumes:
+      # Mounted on the existing data folder, so the volume keeps the image's owner (the keycloak user).
+      - keycloak_data:/opt/keycloak/data
+      - ./keycloak/realm:/opt/keycloak/data/import:ro
+      - ./keycloak/themes/user-management:/opt/keycloak/themes/user-management:ro
+    healthcheck:
+      # The image has no curl: bash opens a TCP connection to the management port and reads /health/ready.
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/localhost/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 20s
+    restart: unless-stopped
+
   # Applies the pending EF Core migrations and exits; the API starts only after it succeeds.
   migrations:
     build:
@@ -46,11 +79,22 @@ services:
       # Without a key, searches with aiText return 503; the other filters keep working.
       OpenAI__ApiKey: ${OPENAI_API_KEY:-}
       OpenAI__Model: ${OPENAI_MODEL:-gpt-4o-mini}
+      # Tokens are checked against the public issuer; keys and admin calls go through the internal network.
+      Keycloak__PublicUrl: http://localhost:${KEYCLOAK_PORT:-8180}
+      Keycloak__InternalUrl: http://keycloak:8080
+      Keycloak__AdminClientSecret: ${KEYCLOAK_API_CLIENT_SECRET}
+      # First master user, created on the first start when there is none.
+      Bootstrap__Master__FullName: ${MASTER_FULL_NAME:-Administrador}
+      Bootstrap__Master__Email: ${MASTER_EMAIL:-}
+      Bootstrap__Master__Cpf: ${MASTER_CPF:-}
+      Bootstrap__Master__Password: ${MASTER_PASSWORD:-}
     ports:
       - "127.0.0.1:${API_PORT:-5080}:8080"
     depends_on:
       migrations:
         condition: service_completed_successfully
+      keycloak:
+        condition: service_healthy
     restart: unless-stopped
 
   # The interface calls the API from the server side, through the internal network (http://api:8080).
@@ -60,31 +104,47 @@ services:
       context: ./frontend
     environment:
       API_BASE_URL: http://api:8080
+      # The browser goes to the public Keycloak address; this server exchanges codes through the internal one.
+      KEYCLOAK_PUBLIC_URL: http://localhost:${KEYCLOAK_PORT:-8180}
+      KEYCLOAK_INTERNAL_URL: http://keycloak:8080
+      KEYCLOAK_CLIENT_SECRET: ${KEYCLOAK_WEB_CLIENT_SECRET}
+      APP_URL: ${APP_URL:-http://localhost:3000}
     ports:
       - "127.0.0.1:${FRONTEND_PORT:-3000}:3000"
     depends_on:
-      - api
+      api:
+        condition: service_started
+      keycloak:
+        condition: service_healthy
     restart: unless-stopped
 
-  # Fills the local database with 10,000 fictitious users (backend/scripts/seed-users.sql) and exits.
+  # Fills the local database with 10,000 fictitious users (backend/scripts/seed-users.sql), gives each one a
+  # Keycloak login account with the password SEED_PASSWORD, and exits. It runs the API image in "seed" mode.
   # It belongs to the "seed" profile, so "docker compose up" never runs it. Run it on request:
   #   docker compose run --rm seed
-  # Running it again replaces only the seeded users (e-mails ending in .seed.test).
+  # Running it again replaces only the seeded users (e-mails ending in .seed.test) and overwrites their accounts.
   seed:
-    image: postgres:17-bookworm
+    build:
+      context: ./backend
+      target: api
     profiles: [seed]
+    command: ["seed"]
     environment:
-      PGHOST: postgres
-      PGDATABASE: ${POSTGRES_DB}
-      PGUSER: ${POSTGRES_USER}
-      PGPASSWORD: ${POSTGRES_PASSWORD}
+      ConnectionStrings__DefaultConnection: *connection-string
+      Keycloak__InternalUrl: http://keycloak:8080
+      Seed__SqlFile: /seed/seed-users.sql
+      Seed__Password: ${SEED_PASSWORD:-}
+      Seed__KeycloakAdminUsername: ${KEYCLOAK_ADMIN_USERNAME:-admin}
+      Seed__KeycloakAdminPassword: ${KEYCLOAK_ADMIN_PASSWORD}
     volumes:
       - ./backend/scripts/seed-users.sql:/seed/seed-users.sql:ro
-    command: ["psql", "-v", "ON_ERROR_STOP=1", "-f", "/seed/seed-users.sql"]
     depends_on:
       migrations:
         condition: service_completed_successfully
+      keycloak:
+        condition: service_healthy
     restart: "no"
 
 volumes:
   postgres_data:
+  keycloak_data:
