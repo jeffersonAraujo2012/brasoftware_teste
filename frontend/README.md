@@ -17,7 +17,12 @@ O código segue uma organização por funcionalidade: as rotas em `src/app` só 
 - `src/app` contém as rotas do App Router: `/users` (lista, com cadastro e edição em modais) e `/users/[id]` (detalhes, com edição em modal e exclusão), além do layout, da página 404 e da página de erro.
 - `src/features/users` contém tudo o que é específico de usuários, com uma pasta por caso de uso. Cada pasta reúne a chamada à API (`*.api.ts`, só no servidor), a Server Action (`*.action.ts`) e os componentes daquele caso de uso.
   - `index.ts` é o contrato público da feature: é o único arquivo que pode ser importado de fora dela.
-  - `list-users/` é a lista paginada e ordenável: a seção da página, a tabela, a paginação, os parâmetros da URL e os tipos da listagem.
+  - `list-users/` é a lista paginada, ordenável e filtrável: a seção da página, a tabela, a paginação, os parâmetros da URL, os tipos da listagem e a busca.
+    - `ai-search-form.tsx` envia a pergunta em linguagem natural no parâmetro `aiText`. A API pede à OpenAI um filtro e devolve os usuários com o filtro aplicado.
+    - `user-filters-form.tsx` tem os filtros individuais: nome, e-mail, status e período de cadastro. Ele abre preenchido com o filtro em uso, inclusive o entendido pela IA, para a pessoa ajustar o que a IA entendeu.
+    - `applied-filters.tsx` mostra um chip por filtro aplicado, com um botão para removê-lo.
+    - Depois de uma busca com IA, a paginação, a ordenação, os chips e o formulário de filtros usam o filtro aplicado, e não a pergunta. Assim, a OpenAI só é chamada quando a pessoa faz uma nova pergunta.
+    - Quando a IA está inoperante (`503`), não entende a pergunta (`422`) ou os filtros são inválidos (`400`), a mensagem aparece abaixo da busca, e os filtros continuam disponíveis.
   - `get-user/` é a página de detalhes e a leitura de um usuário por id.
   - `create-user/` é o cadastro, que abre num modal.
   - `update-user/` é a edição, num modal aberto em cada linha da lista e no cabeçalho dos detalhes.
