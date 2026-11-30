@@ -99,7 +99,7 @@ A migration inicial cria a tabela `users`, com as colunas `id`, `full_name`, `em
 | Método e rota | Caso de uso | Resposta de sucesso |
 | --- | --- | --- |
 | `POST /api/users` | `CreateUserCommand` | `201 Created`, usuário criado e cabeçalho `Location` com a rota de consulta. |
-| `GET /api/users` | `ListUsersQuery` | `200 OK`, objeto com os usuários da página e os metadados de paginação. |
+| `GET /api/users` | `ListUsersQuery` | `200 OK`, objeto com o filtro aplicado, a origem do filtro, os usuários da página e os metadados de paginação. `422` quando o `aiText` não é uma busca de usuários. |
 | `GET /api/users/{id}` | `GetUserQuery` | `200 OK`, usuário com o ID informado. |
 | `PUT /api/users/{id}` | `UpdateUserCommand` | `200 OK`, usuário atualizado. Substitui todos os campos editáveis. |
 | `DELETE /api/users/{id}` | `DeleteUserCommand` | `204 No Content`, sem corpo. |
@@ -129,7 +129,7 @@ Exemplo do corpo retornado na criação e na consulta individual:
 }
 ```
 
-### Paginação e ordenação da listagem
+### Filtros, paginação e ordenação da listagem
 
 Todos os parâmetros de `GET /api/users` são opcionais.
 
@@ -139,6 +139,16 @@ Todos os parâmetros de `GET /api/users` são opcionais.
 | `pageSize` | Inteiro entre `1` e `100`. | `20` |
 | `sortBy` | `fullName`, `email`, `cpf`, `createdAt` ou `status`. | `createdAt` |
 | `sortDirection` | `asc` ou `desc`. | `desc` |
+| `name` | Parte do nome, sem diferenciar maiúsculas, com até 100 caracteres. `%` e `_` são caracteres comuns. | sem filtro |
+| `email` | Parte do e-mail, como um domínio, sem diferenciar maiúsculas, com até 100 caracteres. `%` e `_` são caracteres comuns. | sem filtro |
+| `status` | `active` ou `inactive`. | sem filtro |
+| `createdFrom` | Primeiro dia de cadastro, no formato `yyyy-MM-dd`, no horário de Brasília. | sem filtro |
+| `createdTo` | Último dia de cadastro, incluído, no formato `yyyy-MM-dd`, no horário de Brasília. Não pode ser anterior a `createdFrom`. | sem filtro |
+| `aiText` | Pergunta em linguagem natural, com até 200 caracteres, como `usuários inativos cadastrados em outubro`. | sem busca por IA |
+
+Os filtros se combinam com E. As datas são dias inteiros no horário de Brasília: `createdFrom=2026-11-01` começa às 00:00 de Brasília (03:00 UTC). A API converte esses limites para UTC, o fuso em que `createdAt` é gravado. O fuso fica na configuração `TimeZone`, com padrão `America/Sao_Paulo`, e também define o "hoje" enviado à IA. Quando `aiText` vem preenchido, a IA transforma a pergunta em `name`, `email`, `status`, `createdFrom` e `createdTo`, e esse filtro **substitui** os enviados na query string. A paginação e a ordenação continuam valendo. A IA recebe só a pergunta e a data de hoje, e o filtro que ela devolve passa pelas mesmas validações dos filtros explícitos. Sem a chave da OpenAI, ou com falha ou demora dela, a busca com `aiText` retorna `503`. A configuração está em `docs/configurar-openai.html`.
+
+A resposta traz o filtro aplicado em `filter`, com campos `null` quando não usados. Uma pergunta que não é busca de usuários, como um pedido de exclusão, retorna `422` com o motivo na extensão `reason`. Um filtro da IA reprovado na validação retorna `422` com `reason` nulo.
 
 Ordene primeiro pelo campo e pela direção solicitados e depois sempre por `id ASC`, inclusive quando a direção principal for `desc`. Só então selecione a página. Para CPF, use o valor normalizado de 11 dígitos. Para status, use a ordem alfabética dos valores `active` e `inactive`. A ordenação determina a posição de cada registro enquanto os dados permanecem os mesmos.
 
@@ -148,6 +158,13 @@ Exemplo de resposta para `GET /api/users?page=2&pageSize=1&sortBy=fullName&sortD
 
 ```json
 {
+  "filter": {
+    "name": null,
+    "email": null,
+    "status": null,
+    "createdFrom": null,
+    "createdTo": null
+  },
   "items": [
     {
       "id": "c42c5805-cab8-4723-84e4-ee1ab50b36c9",
@@ -174,6 +191,8 @@ As falhas retornam `application/problem+json` com `status`, `title` e `traceId`.
 | `400 Bad Request` | JSON malformado, ID inválido ou campos e parâmetros reprovados pela validação. |
 | `404 Not Found` | ID válido sem registro em consulta individual, atualização ou exclusão. |
 | `409 Conflict` | E-mail ou CPF já cadastrado em outro registro. A extensão `field` contém `email` ou `cpf`. |
+| `422 Unprocessable Entity` | `aiText` que não vira um filtro de usuários. A extensão `reason` traz o motivo escrito pela IA, ou `null`. |
+| `503 Service Unavailable` | Busca com `aiText` quando a IA está inoperante: sem chave, erro ou demora da OpenAI. Os demais filtros continuam disponíveis. |
 | `500 Internal Server Error` | Falha inesperada. Retorne mensagem genérica e registre a ocorrência com o identificador de rastreamento. |
 
 Disponibilize OpenAPI no ambiente `Development`. Configure as origens permitidas em `Cors:AllowedOrigins` quando a interface rodar em outra origem. Use dados fictícios na demonstração e evite registrar corpos, CPF e e-mail nos logs.

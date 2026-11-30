@@ -2,7 +2,7 @@ import "server-only";
 
 import { apiRequest } from "@/shared/api/api-client";
 import { USERS_PATH } from "../shared/user.api";
-import type { ListUsersParams, UserPage } from "./list-users.types";
+import { USER_FILTER_FIELDS, type ListUsersParams, type UserPage } from "./list-users.types";
 
 export function listUsers(params: ListUsersParams): Promise<UserPage> {
   const query = new URLSearchParams({
@@ -11,6 +11,12 @@ export function listUsers(params: ListUsersParams): Promise<UserPage> {
     sortBy: params.sortBy,
     sortDirection: params.sortDirection,
   });
+  for (const field of [...USER_FILTER_FIELDS, "aiText"] as const) {
+    const value = params[field];
+    if (value) {
+      query.set(field, value);
+    }
+  }
 
   return apiRequest<UserPage>(`${USERS_PATH}?${query}`);
 }

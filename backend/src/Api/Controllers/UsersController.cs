@@ -30,9 +30,14 @@ public sealed class UsersController(ISender sender) : ControllerBase
         return Created($"/api/users/{user.Id}", UserResponse.From(user));
     }
 
+    // With aiText, the AI only turns the text into a filter; the users are read by the API,
+    // and no user data is sent to it. 422 means the text could not be turned into a filter;
+    // 503 means the AI is unavailable (no key, provider error, or timeout).
     [HttpGet]
     [ProducesResponseType(typeof(ListUsersResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status422UnprocessableEntity)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status503ServiceUnavailable)]
     public async Task<ActionResult<ListUsersResponse>> List(
         [FromQuery] ListUsersRequest request, CancellationToken cancellationToken)
     {
@@ -40,7 +45,13 @@ public sealed class UsersController(ISender sender) : ControllerBase
             request.Page,
             request.PageSize,
             request.SortBy,
-            request.SortDirection);
+            request.SortDirection,
+            request.AiText,
+            request.Name,
+            request.Email,
+            request.Status,
+            request.CreatedFrom,
+            request.CreatedTo);
         var result = await sender.Send(query, cancellationToken);
         return Ok(ListUsersResponse.From(result));
     }

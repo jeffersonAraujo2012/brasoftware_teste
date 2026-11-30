@@ -74,7 +74,34 @@ Para listar de forma paginada, escolha o tamanho da página, o campo e a direç�
 curl 'http://127.0.0.1:5080/api/users?page=1&pageSize=10&sortBy=fullName&sortDirection=asc'
 ```
 
+A listagem aceita os filtros `name` (parte do nome), `email` (parte do e-mail, como um domínio), `status` (`active` ou `inactive`), `createdFrom` e `createdTo` (`yyyy-MM-dd`). Para buscar em linguagem natural, envie a pergunta em `aiText`: com uma chave da OpenAI configurada, a IA transforma a pergunta nesses filtros, que substituem os enviados na query string. Sem a chave, ou com falha da OpenAI, a busca com `aiText` responde `503` (busca por IA inoperante), e os outros filtros continuam funcionando. A resposta traz o filtro aplicado em `filter`. A IA recebe só a pergunta e a data de hoje, nunca dados de usuários. A configuração está em [`docs/configurar-openai.html`](docs/configurar-openai.html).
+
+```bash
+curl 'http://127.0.0.1:5080/api/users?aiText=usu%C3%A1rios%20inativos%20cadastrados%20em%20outubro'
+```
+
 Na interface da avaliação, demonstre cadastro, listagem, consulta, atualização e exclusão. Para verificar a persistência, reinicie o serviço com `docker compose restart postgres`, espere a prontidão com `docker compose up -d --wait postgres` e consulte o mesmo ID.
+
+### Massa de dados para os filtros
+
+O script `backend/scripts/seed-users.sql` cadastra 10.000 usuários fictícios no banco local para testar os filtros e a busca com IA. Os dados são sempre os mesmos a cada execução:
+
+- nomes com acento;
+- CPFs válidos;
+- e-mails em quatro domínios terminados em `.seed.test`, alguns com `_`;
+- cerca de 25% de usuários inativos;
+- datas de cadastro de junho de 2025 a novembro de 2026.
+
+Um em cada cinco usuários foi cadastrado entre 21:00 e 00:59 de Brasília. Nessa faixa, o dia em Brasília é diferente do dia em UTC, o que permite conferir os filtros de data. Rodar o script de novo substitui só os usuários da seed.
+
+A seed não roda com o `docker compose up`: ela fica no profile `seed` do `compose.yaml` e só roda quando pedida. O comando sobe o banco se for preciso, espera as migrations, cadastra os usuários e encerra.
+
+```bash
+docker compose run --rm seed
+bash backend/scripts/verify-seed-filters.sh   # compara os totais da API com contagens feitas direto no banco
+```
+
+Para remover a massa: `docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "DELETE FROM users WHERE email LIKE '"'"'%.seed.test'"'"'"'`.
 
 ## Compilar e testar
 

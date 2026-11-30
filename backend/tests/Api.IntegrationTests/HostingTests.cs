@@ -64,7 +64,9 @@ public sealed class HostingTests
         var parameters = operation.GetProperty("parameters").EnumerateArray().ToDictionary(
             parameter => parameter.GetProperty("name").GetString()!);
 
-        Assert.Equal(new[] { "page", "pageSize", "sortBy", "sortDirection" }, parameters.Keys.Order());
+        Assert.Equal(
+            new[] { "aiText", "createdFrom", "createdTo", "email", "name", "page", "pageSize", "sortBy", "sortDirection", "status" },
+            parameters.Keys.Order());
         Assert.Contains("1 to 100", parameters["pageSize"].GetProperty("description").GetString());
     }
 

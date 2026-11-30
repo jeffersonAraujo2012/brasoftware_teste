@@ -8,6 +8,11 @@ public sealed class ListUsersQueryValidatorTests
 {
     private const string SortByError = "Sort field must be fullName, email, cpf, createdAt, or status.";
     private const string SortDirectionError = "Sort direction must be asc or desc.";
+    private const string AiTextError = "AI text must have at most 200 characters.";
+    private const string NameError = "Name must have at most 100 characters.";
+    private const string EmailError = "E-mail must have at most 100 characters.";
+    private const string StatusError = "Status must be active or inactive.";
+    private const string DateRangeError = "The end date must not be earlier than the start date.";
 
     private static readonly ListUsersQuery Valid = new();
 
@@ -133,6 +138,153 @@ public sealed class ListUsersQueryValidatorTests
     public void AcceptsEverySupportedSortDirection(string sortDirection)
     {
         var result = _validator.Validate(Valid with { SortDirection = sortDirection });
+
+        Assert.True(result.IsValid);
+    }
+
+    [Fact]
+    public void RejectsAiTextLongerThanTheLimit()
+    {
+        var query = Valid with { AiText = new string('a', ListUsersQuery.MaxAiTextLength + 1) };
+
+        var result = _validator.Validate(query);
+
+        AssertSingleError(result, "AiText", "PredicateValidator", AiTextError);
+    }
+
+    [Fact]
+    public void AcceptsAiTextAtTheLimit()
+    {
+        var query = Valid with { AiText = new string('a', ListUsersQuery.MaxAiTextLength) };
+
+        var result = _validator.Validate(query);
+
+        Assert.True(result.IsValid);
+    }
+
+    [Fact]
+    public void MeasuresAiTextLengthAfterTrimming()
+    {
+        var query = Valid with { AiText = $"  {new string('a', ListUsersQuery.MaxAiTextLength)}  " };
+
+        var result = _validator.Validate(query);
+
+        Assert.True(result.IsValid);
+    }
+
+    [Fact]
+    public void RejectsNameLongerThanTheLimit()
+    {
+        var query = Valid with { Name = new string('a', UserFilter.MaxNameLength + 1) };
+
+        var result = _validator.Validate(query);
+
+        AssertSingleError(result, "Name", "PredicateValidator", NameError);
+    }
+
+    [Fact]
+    public void AcceptsNameAtTheLimit()
+    {
+        var query = Valid with { Name = new string('a', UserFilter.MaxNameLength) };
+
+        var result = _validator.Validate(query);
+
+        Assert.True(result.IsValid);
+    }
+
+    [Fact]
+    public void MeasuresNameLengthAfterTrimming()
+    {
+        var query = Valid with { Name = $"  {new string('a', UserFilter.MaxNameLength)}  " };
+
+        var result = _validator.Validate(query);
+
+        Assert.True(result.IsValid);
+    }
+
+    [Fact]
+    public void RejectsEmailLongerThanTheLimit()
+    {
+        var query = Valid with { Email = new string('a', UserFilter.MaxEmailLength + 1) };
+
+        var result = _validator.Validate(query);
+
+        AssertSingleError(result, "Email", "PredicateValidator", EmailError);
+    }
+
+    [Fact]
+    public void AcceptsEmailAtTheLimit()
+    {
+        var query = Valid with { Email = new string('a', UserFilter.MaxEmailLength) };
+
+        var result = _validator.Validate(query);
+
+        Assert.True(result.IsValid);
+    }
+
+    [Fact]
+    public void MeasuresEmailLengthAfterTrimming()
+    {
+        var query = Valid with { Email = $"  {new string('a', UserFilter.MaxEmailLength)}  " };
+
+        var result = _validator.Validate(query);
+
+        Assert.True(result.IsValid);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("Active")]
+    [InlineData("deleted")]
+    public void RejectsUnsupportedOrDifferentlyCasedStatus(string status)
+    {
+        var result = _validator.Validate(Valid with { Status = status });
+
+        AssertSingleError(result, "Status", "PredicateValidator", StatusError);
+    }
+
+    [Theory]
+    [InlineData("active")]
+    [InlineData("inactive")]
+    public void AcceptsEverySupportedStatus(string status)
+    {
+        var result = _validator.Validate(Valid with { Status = status });
+
+        Assert.True(result.IsValid);
+    }
+
+    [Fact]
+    public void RejectsEndDateBeforeStartDate()
+    {
+        var query = Valid with { CreatedFrom = new DateOnly(2026, 10, 2), CreatedTo = new DateOnly(2026, 10, 1) };
+
+        var result = _validator.Validate(query);
+
+        AssertSingleError(result, "CreatedTo", "GreaterThanOrEqualValidator", DateRangeError);
+    }
+
+    [Fact]
+    public void AcceptsEndDateOnTheStartDate()
+    {
+        var query = Valid with { CreatedFrom = new DateOnly(2026, 10, 1), CreatedTo = new DateOnly(2026, 10, 1) };
+
+        var result = _validator.Validate(query);
+
+        Assert.True(result.IsValid);
+    }
+
+    [Fact]
+    public void AcceptsStartDateWithoutEndDate()
+    {
+        var result = _validator.Validate(Valid with { CreatedFrom = new DateOnly(2026, 10, 1) });
+
+        Assert.True(result.IsValid);
+    }
+
+    [Fact]
+    public void AcceptsEndDateWithoutStartDate()
+    {
+        var result = _validator.Validate(Valid with { CreatedTo = new DateOnly(2026, 10, 1) });
 
         Assert.True(result.IsValid);
     }
