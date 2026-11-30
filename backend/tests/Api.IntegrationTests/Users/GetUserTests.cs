@@ -130,7 +130,8 @@ public sealed class GetUserTests(PostgresFixture postgres)
             throw new InvalidOperationException("probe-internal-error");
 
         public Task<(IReadOnlyList<UserDto> Items, int TotalItems)> ListAsync(
-            int page, int pageSize, UserSortField sortField, SortDirection sortDirection, CancellationToken cancellationToken)
+            UserFilter filter, int page, int pageSize, UserSortField sortField, SortDirection sortDirection,
+            CancellationToken cancellationToken)
             => throw new NotSupportedException();
     }
 }

@@ -2,6 +2,7 @@ using Api.Errors;
 using Api.OpenApi;
 using Api.Serialization;
 using Application;
+using Application.Time;
 using Infra;
 using Scalar.AspNetCore;
 
@@ -22,6 +23,7 @@ builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = 
     context.ProblemDetails.Extensions["traceId"] = ApiProblemDetails.TraceId(context.HttpContext));
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton(BusinessTimeZone.FromId(builder.Configuration[BusinessTimeZone.ConfigurationKey]));
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure();
 builder.Services.AddOpenApi(options => options.AddSchemaTransformer<UserStatusSchemaTransformer>());

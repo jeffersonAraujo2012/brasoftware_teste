@@ -29,6 +29,18 @@ internal sealed class ApiExceptionHandler(ILogger<ApiExceptionHandler> logger) :
                     conflict.Message);
                 problem.Extensions["field"] = conflict.Field;
                 break;
+            case UserSearchNotUnderstoodException notUnderstood:
+                problem = ApiProblemDetails.Create(context, StatusCodes.Status422UnprocessableEntity,
+                    notUnderstood.Message);
+                // Written by the AI in the language of the question; null when the filter itself was rejected.
+                problem.Extensions["reason"] = notUnderstood.Reason;
+                break;
+            case UserSearchInterpreterUnavailableException unavailable:
+                // The cause (no key, provider error, timeout) goes to the log, not to the client.
+                logger.LogWarning(unavailable, "AI search is unavailable: {Reason}", unavailable.Message);
+                problem = ApiProblemDetails.Create(context, StatusCodes.Status503ServiceUnavailable,
+                    "The AI search is unavailable. Try again later or use the filters.");
+                break;
             default:
                 logger.LogError("Unhandled API error {ExceptionType} for trace {TraceId}.",
                     exception.GetType().Name, ApiProblemDetails.TraceId(context));

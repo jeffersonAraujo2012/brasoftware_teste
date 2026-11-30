@@ -2,10 +2,14 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Api.IntegrationTests.Fixtures;
+using Application.Exceptions;
+using Application.Users.Interfaces;
+using Application.Users.Queries.ListUsers;
 using Domain.Entities;
 using Domain.Enums;
 using Domain.ValueObjects;
 using Infra.Persistence;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using static Api.IntegrationTests.Fixtures.UsersApi;
 
@@ -15,6 +19,9 @@ namespace Api.IntegrationTests.Users;
 public sealed class ListUsersTests(PostgresFixture postgres)
 {
     private const int PageSizeDefault = 20;
+    private const string AiUnavailableTitle = "The AI search is unavailable. Try again later or use the filters.";
+    // 01:00 UTC on December 1 is still November 30 in Brasília, the business time zone.
+    private static readonly DateTimeOffset Now = new(2026, 12, 1, 1, 0, 0, TimeSpan.Zero);
     private static readonly Seed[] Seeds =
     [
         new(4, "Morgan Lee", "m@example.test", "11144477735", 2, UserStatus.Inactive),
@@ -31,6 +38,20 @@ public sealed class ListUsersTests(PostgresFixture postgres)
     [InlineData("page=", "page")]
     [InlineData("pageSize=abc", "pageSize")]
     public async Task NonNumericPagingReturns400(string query, string field)
+    {
+        await using var factory = await ApiFactory.CreateAsync(postgres);
+        using var client = factory.CreateClient();
+
+        using var response = await client.GetAsync($"/api/users?{query}");
+
+        var problem = await ReadProblemAsync(response, HttpStatusCode.BadRequest);
+        AssertSingleError(problem, field, "The value is invalid.");
+    }
+
+    [Theory]
+    [InlineData("createdFrom=31/10/2026", "createdFrom")]
+    [InlineData("createdTo=yesterday", "createdTo")]
+    public async Task InvalidDateReturns400(string query, string field)
     {
         await using var factory = await ApiFactory.CreateAsync(postgres);
         using var client = factory.CreateClient();
@@ -73,6 +94,9 @@ public sealed class ListUsersTests(PostgresFixture postgres)
     [InlineData("sortBy=id", "sortBy", "Sort field must be fullName, email, cpf, createdAt, or status.")]
     [InlineData("sortDirection=", "sortDirection", "'Sort Direction' must not be empty.")]
     [InlineData("sortDirection=up", "sortDirection", "Sort direction must be asc or desc.")]
+    [InlineData("status=Active", "status", "Status must be active or inactive.")]
+    [InlineData("createdFrom=2026-10-02&createdTo=2026-10-01", "createdTo",
+        "The end date must not be earlier than the start date.")]
     public async Task InvalidListParametersReturn400(string query, string field, string message)
     {
         await using var factory = await ApiFactory.CreateAsync(postgres);
@@ -84,7 +108,183 @@ public sealed class ListUsersTests(PostgresFixture postgres)
         AssertSingleError(problem, field, message);
     }
 
-    // REVIEW: 4. ListUsersQueryHandler: computes totalPages from totalItems and the page size.
+    [Theory]
+    [InlineData("aiText", ListUsersQuery.MaxAiTextLength, "AI text must have at most 200 characters.")]
+    [InlineData("name", UserFilter.MaxNameLength, "Name must have at most 100 characters.")]
+    [InlineData("email", UserFilter.MaxEmailLength, "E-mail must have at most 100 characters.")]
+    public async Task TextLongerThanTheLimitReturns400(string field, int limit, string message)
+    {
+        await using var factory = await ApiFactory.CreateAsync(postgres);
+        using var client = factory.CreateClient();
+
+        using var response = await client.GetAsync($"/api/users?{field}={new string('a', limit + 1)}");
+
+        var problem = await ReadProblemAsync(response, HttpStatusCode.BadRequest);
+        AssertSingleError(problem, field, message);
+    }
+
+    [Fact]
+    public async Task InvalidRequestDoesNotCallTheInterpreter()
+    {
+        var interpreter = new FakeInterpreter((_, _) => throw new InvalidOperationException("must not be called"));
+        await using var factory = await ApiFactory.CreateAsync(postgres);
+        using var client = WithInterpreter(factory, interpreter).CreateClient();
+
+        using var response = await client.GetAsync("/api/users?aiText=inactive%20users&page=0");
+
+        await ReadProblemAsync(response, HttpStatusCode.BadRequest);
+        Assert.Equal(0, interpreter.Calls);
+    }
+
+    // REVIEW: 4. ListUsersQueryHandler: without aiText, the filter comes from the query string. With aiText, the
+    // REVIEW:    interpreter gets the trimmed text and today's date, and its filter replaces the query string filters
+    // REVIEW:    after passing the same validator. Unsupported or invalid filters -> UserSearchNotUnderstoodException -> 422.
+    // REVIEW:    An unavailable interpreter -> UserSearchInterpreterUnavailableException -> 503.
+    // REVIEW:    Finally, computes totalPages from totalItems and the page size.
+
+    [Fact]
+    public async Task WithoutAiTextAppliesTheQueryStringFilterWithoutCallingTheInterpreter()
+    {
+        var interpreter = new FakeInterpreter((_, _) => throw new InvalidOperationException("must not be called"));
+        await using var factory = await CreateFilterSeededFactoryAsync();
+        using var client = WithInterpreter(factory, interpreter).CreateClient();
+
+        var page = await ReadPageAsync(client, "?status=inactive&createdFrom=2026-10-01");
+
+        Assert.Equal(["carla@store.test", "maria@store.test"], ListedEmails(page));
+        Assert.Equal(0, interpreter.Calls);
+    }
+
+    [Fact]
+    public async Task BlankAiTextIsIgnored()
+    {
+        var interpreter = new FakeInterpreter((_, _) => throw new InvalidOperationException("must not be called"));
+        await using var factory = await CreateFilterSeededFactoryAsync();
+        using var client = WithInterpreter(factory, interpreter).CreateClient();
+
+        var page = await ReadPageAsync(client, "?aiText=%20%20&name=maria");
+
+        Assert.Equal(["maria@store.test"], ListedEmails(page));
+        Assert.Equal(0, interpreter.Calls);
+    }
+
+    [Fact]
+    public async Task SendsTheTrimmedAiTextAndTodayToTheInterpreter()
+    {
+        var interpreter = Understanding(new UserFilter());
+        await using var factory = await ApiFactory.CreateAsync(postgres);
+        using var client = WithInterpreter(factory, interpreter, new FixedTimeProvider(Now)).CreateClient();
+
+        await ReadPageAsync(client, "?aiText=%20%20inactive%20users%20%20");
+
+        Assert.Equal("inactive users", interpreter.LastText);
+        Assert.Equal(new DateOnly(2026, 11, 30), interpreter.LastToday);
+    }
+
+    [Fact]
+    public async Task AppliesTheFilterUnderstoodByTheAi()
+    {
+        var filter = new UserFilter(Status: UserStatus.Inactive,
+            CreatedFrom: new DateOnly(2026, 10, 1), CreatedTo: new DateOnly(2026, 10, 31));
+        await using var factory = await CreateFilterSeededFactoryAsync();
+        using var client = WithInterpreter(factory, Understanding(filter)).CreateClient();
+
+        var page = await ReadPageAsync(client, "?aiText=inactive%20users%20from%20October");
+
+        Assert.Equal(["maria@store.test"], ListedEmails(page));
+    }
+
+    [Fact]
+    public async Task AiTextReplacesTheQueryStringFilters()
+    {
+        var filter = new UserFilter(Email: "@partner");
+        await using var factory = await CreateFilterSeededFactoryAsync();
+        using var client = WithInterpreter(factory, Understanding(filter)).CreateClient();
+
+        var page = await ReadPageAsync(client,
+            "?aiText=partner%20users&name=maria&status=inactive&createdFrom=2026-11-01&createdTo=2026-11-30");
+
+        Assert.Equal(["joao@partner.test"], ListedEmails(page));
+        var applied = page.GetProperty("filter");
+        Assert.Equal(JsonValueKind.Null, applied.GetProperty("name").ValueKind);
+        Assert.Equal("@partner", applied.GetProperty("email").GetString());
+        Assert.Equal(JsonValueKind.Null, applied.GetProperty("status").ValueKind);
+        Assert.Equal(JsonValueKind.Null, applied.GetProperty("createdFrom").ValueKind);
+        Assert.Equal(JsonValueKind.Null, applied.GetProperty("createdTo").ValueKind);
+    }
+
+    [Fact]
+    public async Task UnsupportedAiTextReturns422WithTheReason()
+    {
+        var interpreter = new FakeInterpreter((_, _) =>
+            UserSearchInterpretation.Unsupported("Esta busca só lê dados."));
+        await using var factory = await ApiFactory.CreateAsync(postgres);
+        using var client = WithInterpreter(factory, interpreter).CreateClient();
+
+        using var response = await client.GetAsync("/api/users?aiText=delete%20inactive%20users");
+
+        var problem = await ReadProblemAsync(response, HttpStatusCode.UnprocessableEntity);
+        Assert.Equal("The search text could not be turned into a user filter.",
+            problem.GetProperty("title").GetString());
+        Assert.Equal("Esta busca só lê dados.", problem.GetProperty("reason").GetString());
+    }
+
+    [Theory]
+    [MemberData(nameof(InvalidAiFilters))]
+    public async Task InvalidFilterFromTheAiReturns422WithoutAReason(UserFilter filter)
+    {
+        await using var factory = await ApiFactory.CreateAsync(postgres);
+        using var client = WithInterpreter(factory, Understanding(filter)).CreateClient();
+
+        using var response = await client.GetAsync("/api/users?aiText=users%20from%20October");
+
+        var problem = await ReadProblemAsync(response, HttpStatusCode.UnprocessableEntity);
+        Assert.Equal(JsonValueKind.Null, problem.GetProperty("reason").ValueKind);
+    }
+
+    public static TheoryData<UserFilter> InvalidAiFilters => new()
+    {
+        new UserFilter(CreatedFrom: new DateOnly(2026, 10, 31), CreatedTo: new DateOnly(2026, 10, 1)),
+        new UserFilter(Name: new string('a', UserFilter.MaxNameLength + 1)),
+        new UserFilter(Email: new string('a', UserFilter.MaxEmailLength + 1))
+    };
+
+    [Fact]
+    public async Task UnavailableInterpreterReturns503()
+    {
+        var interpreter = new FakeInterpreter((_, _) =>
+            throw new UserSearchInterpreterUnavailableException("provider down"));
+        await using var factory = await ApiFactory.CreateAsync(postgres);
+        using var client = WithInterpreter(factory, interpreter).CreateClient();
+
+        using var response = await client.GetAsync("/api/users?aiText=maria");
+
+        var problem = await ReadProblemAsync(response, HttpStatusCode.ServiceUnavailable);
+        Assert.Equal(AiUnavailableTitle, problem.GetProperty("title").GetString());
+    }
+
+    [Fact]
+    public async Task WithoutAnApiKeyAiTextReturns503()
+    {
+        await using var factory = await ApiFactory.CreateAsync(postgres);
+        using var client = factory.CreateClient();
+
+        using var response = await client.GetAsync("/api/users?aiText=maria");
+
+        var problem = await ReadProblemAsync(response, HttpStatusCode.ServiceUnavailable);
+        Assert.Equal(AiUnavailableTitle, problem.GetProperty("title").GetString());
+    }
+
+    [Fact]
+    public async Task WithoutAnApiKeyTheQueryStringFiltersStillWork()
+    {
+        await using var factory = await CreateFilterSeededFactoryAsync();
+        using var client = factory.CreateClient();
+
+        var page = await ReadPageAsync(client, "?name=maria");
+
+        Assert.Equal(["maria@store.test"], ListedEmails(page));
+    }
 
     [Fact]
     public async Task EmptyListReturnsZeroPages()
@@ -98,8 +298,99 @@ public sealed class ListUsersTests(PostgresFixture postgres)
         Assert.Empty(ListedEmails(page));
     }
 
-    // REVIEW: 5. UserReadService -> PostgreSQL: sorts by the requested field, breaks ties by id ascending,
+    // REVIEW: 5. UserReadService -> PostgreSQL: filters (name and e-mail with ILIKE, as parameters, combined with AND;
+    // REVIEW:    dates are whole days in Brasília, turned into UTC), sorts by the requested field, breaks ties by id ascending,
     // REVIEW:    and skips to the requested page.
+
+    [Theory]
+    [InlineData("name", "SILVA")]
+    [InlineData("email", "@PARTNER")]
+    public async Task TextFiltersIgnoreCase(string field, string value)
+    {
+        await using var factory = await CreateFilterSeededFactoryAsync();
+        using var client = factory.CreateClient();
+
+        var page = await ReadPageAsync(client, $"?{field}={Uri.EscapeDataString(value)}");
+
+        Assert.Equal(["joao@partner.test"], ListedEmails(page));
+    }
+
+    [Theory]
+    [InlineData("name", "partner")]
+    [InlineData("email", "silva")]
+    public async Task EachTextFilterLooksOnlyAtItsOwnField(string field, string value)
+    {
+        await using var factory = await CreateFilterSeededFactoryAsync();
+        using var client = factory.CreateClient();
+
+        var page = await ReadPageAsync(client, $"?{field}={value}");
+
+        Assert.Empty(ListedEmails(page));
+    }
+
+    [Fact]
+    public async Task NameAndEmailMustBothMatch()
+    {
+        await using var factory = await CreateFilterSeededFactoryAsync();
+        using var client = factory.CreateClient();
+
+        var page = await ReadPageAsync(client, "?name=a&email=store.test");
+
+        // Carla, Maria and Paula have "a" in the name and a store.test e-mail; João's e-mail is partner.test.
+        Assert.Equal(["carla@store.test", "maria@store.test", "paula_reis@store.test"], ListedEmails(page));
+    }
+
+    [Theory]
+    [InlineData("name", "_", new[] { "paula_reis@store.test" })]
+    [InlineData("name", "%", new string[0])]
+    [InlineData("name", @"\", new string[0])]
+    [InlineData("email", "_", new[] { "paula_reis@store.test" })]
+    [InlineData("email", "%", new string[0])]
+    [InlineData("email", @"\", new string[0])]
+    public async Task TextFilterWildcardsAreMatchedLiterally(string field, string value, string[] expectedEmails)
+    {
+        await using var factory = await CreateFilterSeededFactoryAsync();
+        using var client = factory.CreateClient();
+
+        var page = await ReadPageAsync(client, $"?{field}={Uri.EscapeDataString(value)}");
+
+        Assert.Equal(expectedEmails, ListedEmails(page));
+    }
+
+    [Fact]
+    public async Task EndDateIncludesItsWholeDay()
+    {
+        await using var factory = await CreateFilterSeededFactoryAsync();
+        using var client = factory.CreateClient();
+
+        var page = await ReadPageAsync(client, "?createdTo=2026-10-31");
+
+        Assert.Equal(["joao@partner.test", "maria@store.test", "paula_reis@store.test"], ListedEmails(page));
+    }
+
+    [Fact]
+    public async Task StartDateBeginsAtMidnight()
+    {
+        await using var factory = await CreateFilterSeededFactoryAsync();
+        using var client = factory.CreateClient();
+
+        var page = await ReadPageAsync(client, "?createdFrom=2026-11-01");
+
+        Assert.Equal(["carla@store.test"], ListedEmails(page));
+    }
+
+    [Fact]
+    public async Task FilteredUsersFollowTheRequestedSortAndPaging()
+    {
+        await using var factory = await CreateFilterSeededFactoryAsync();
+        using var client = factory.CreateClient();
+
+        var page = await ReadPageAsync(client, "?email=store.test&sortBy=fullName&sortDirection=asc&page=2&pageSize=2");
+
+        // store.test users by name: Carla Dias, Maria Souza, Paula_Reis.
+        AssertMetadata(page, pageNumber: 2, pageSize: 2, totalItems: 3, totalPages: 2);
+        Assert.Equal(["paula_reis@store.test"], ListedEmails(page));
+    }
 
     // Ties on the sorted field always fall back to insertion order: z@, b@, a@, m@.
     public static TheoryData<string, string, string[]> SortCases => new()
@@ -176,8 +467,91 @@ public sealed class ListUsersTests(PostgresFixture postgres)
         Assert.Empty(ListedEmails(page));
     }
 
-    // REVIEW: 6. Back in UsersController.List: 200 OK with ListUsersResponse. Every test above checks the
-    // REVIEW:    response metadata (AssertMetadata) and items (ListedEmails), so this step has no test of its own.
+    // REVIEW: 6. Back in UsersController.List: 200 OK with ListUsersResponse. The tests above check the metadata
+    // REVIEW:    (AssertMetadata) and the items (ListedEmails); these check the applied filter and the user fields.
+
+    [Fact]
+    public async Task ReturnsTheAppliedFilterAndTheUserFields()
+    {
+        await using var factory = await CreateFilterSeededFactoryAsync();
+        using var client = factory.CreateClient();
+
+        var page = await ReadPageAsync(client,
+            "?name=%20souza%20&email=%20store%20&status=inactive&createdFrom=2026-10-01&createdTo=2026-10-31");
+
+        var applied = page.GetProperty("filter");
+        Assert.Equal("souza", applied.GetProperty("name").GetString());
+        Assert.Equal("store", applied.GetProperty("email").GetString());
+        Assert.Equal("inactive", applied.GetProperty("status").GetString());
+        Assert.Equal("2026-10-01", applied.GetProperty("createdFrom").GetString());
+        Assert.Equal("2026-10-31", applied.GetProperty("createdTo").GetString());
+        var user = Assert.Single(page.GetProperty("items").EnumerateArray());
+        Assert.Equal("Maria Souza", user.GetProperty("fullName").GetString());
+        Assert.Equal("maria@store.test", user.GetProperty("email").GetString());
+        Assert.Equal("11144477735", user.GetProperty("cpf").GetString());
+        Assert.Equal("inactive", user.GetProperty("status").GetString());
+    }
+
+    [Fact]
+    public async Task ReturnsNullFilterFieldsWithoutFilters()
+    {
+        await using var factory = await ApiFactory.CreateAsync(postgres);
+        using var client = factory.CreateClient();
+
+        var page = await ReadPageAsync(client);
+
+        var applied = page.GetProperty("filter");
+        foreach (var field in new[] { "name", "email", "status", "createdFrom", "createdTo" })
+        {
+            Assert.Equal(JsonValueKind.Null, applied.GetProperty(field).ValueKind);
+        }
+    }
+
+    private static WebApplicationFactory<Program> WithInterpreter(
+        ApiFactory factory, IUserSearchInterpreter interpreter, TimeProvider? clock = null)
+        => factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+        {
+            services.AddSingleton(interpreter);
+            if (clock is not null)
+            {
+                services.AddSingleton(clock);
+            }
+        }));
+
+    private static FakeInterpreter Understanding(UserFilter filter)
+        => new((_, _) => UserSearchInterpretation.Understood(filter));
+
+    // Newest first: Carla, João, Maria, Paula. João (23:30 on Oct 31) and Carla (00:00 on Nov 1) sit on each side
+    // of midnight in Brasília, which is 03:00 UTC: in UTC both were created on Nov 1.
+    private async Task<ApiFactory> CreateFilterSeededFactoryAsync()
+    {
+        DatedSeed[] seeds =
+        [
+            new("Paula_Reis", "paula_reis@store.test", "12345678909", new(2026, 9, 30, 12, 0, 0, DateTimeKind.Utc), UserStatus.Active),
+            new("Maria Souza", "maria@store.test", "11144477735", new(2026, 10, 5, 12, 0, 0, DateTimeKind.Utc), UserStatus.Inactive),
+            new("João Silva", "joao@partner.test", "52998224725", new(2026, 11, 1, 2, 30, 0, DateTimeKind.Utc), UserStatus.Active),
+            new("Carla Dias", "carla@store.test", "01234567890", new(2026, 11, 1, 3, 0, 0, DateTimeKind.Utc), UserStatus.Inactive)
+        ];
+        var factory = await ApiFactory.CreateAsync(postgres);
+        try
+        {
+            await using var scope = factory.Services.CreateAsyncScope();
+            var database = scope.ServiceProvider.GetRequiredService<UserManagementDbContext>();
+            foreach (var seed in seeds)
+            {
+                database.Users.Add(User.Create(seed.FullName, Email.Create(seed.Email), Cpf.Create(seed.Cpf),
+                    seed.CreatedAt, seed.Status));
+                await database.SaveChangesAsync();
+            }
+
+            return factory;
+        }
+        catch
+        {
+            await factory.DisposeAsync();
+            throw;
+        }
+    }
 
     private async Task<ApiFactory> CreateSeededFactoryAsync()
     {
@@ -227,4 +601,25 @@ public sealed class ListUsersTests(PostgresFixture postgres)
         => page.GetProperty("items").EnumerateArray().Select(user => user.GetProperty("email").GetString()!);
 
     private sealed record Seed(int InsertionOrder, string FullName, string Email, string Cpf, int Day, UserStatus Status);
+
+    private sealed record DatedSeed(string FullName, string Email, string Cpf, DateTime CreatedAt, UserStatus Status);
+
+    private sealed class FakeInterpreter(Func<string, DateOnly, UserSearchInterpretation> interpret)
+        : IUserSearchInterpreter
+    {
+        public int Calls { get; private set; }
+
+        public string? LastText { get; private set; }
+
+        public DateOnly? LastToday { get; private set; }
+
+        public Task<UserSearchInterpretation> InterpretAsync(
+            string text, DateOnly today, CancellationToken cancellationToken)
+        {
+            Calls++;
+            LastText = text;
+            LastToday = today;
+            return Task.FromResult(interpret(text, today));
+        }
+    }
 }
