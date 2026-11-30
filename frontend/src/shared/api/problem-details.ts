@@ -8,6 +8,8 @@ export type ProblemDetails = {
   errors?: Record<string, string[]>;
   // Present on conflicts (409): the unique field that collided.
   field?: string;
+  // Present when the AI could not turn a question into a filter (422): why, written by the AI, or null.
+  reason?: string | null;
 };
 
 export class ApiError extends Error {
