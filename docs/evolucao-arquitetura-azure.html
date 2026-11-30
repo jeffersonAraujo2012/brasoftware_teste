@@ -1,0 +1,1017 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Evolução da arquitetura na Azure</title>
+<style>
+  :root {
+    --ink: #1d2433; --muted: #5b6475; --line: #d9dee7; --soft: #f4f6fa;
+    --blue: #2f5fd0; --blue-soft: #e8eefc; --green: #1f8a5b; --green-soft: #e4f4ec;
+    --amber: #b7791f; --amber-soft: #fbf1df; --violet: #6b46c1; --violet-soft: #efe9fb;
+    --red: #c0392b; --red-soft: #fbe9e7; --code-bg: #f6f8fb;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 64px; }
+  body { margin: 0; background: #fff; color: var(--ink); font: 16px/1.65 "Segoe UI", system-ui, sans-serif; }
+  .page { max-width: 1060px; margin: 0 auto; padding: 32px 24px 80px; }
+  h1 { font-size: 34px; line-height: 1.15; margin: 0 0 8px; }
+  h2 { font-size: 24px; margin: 0; line-height: 1.25; }
+  h3 { font-size: 18px; margin: 24px 0 8px; }
+  p { margin: 10px 0; }
+  ul, ol { margin: 8px 0; padding-left: 24px; } li { margin: 4px 0; }
+  a { color: var(--blue); }
+  .lead { font-size: 18px; color: var(--muted); }
+  .meta { color: var(--muted); font-size: 14px; margin: 8px 0 20px; }
+  code { font-family: Consolas, monospace; font-size: 14px; background: var(--code-bg); border: 1px solid var(--line);
+    border-radius: 3px; padding: 0 4px; font-variant-ligatures: none; }
+  pre { font-family: Consolas, monospace; font-size: 13.5px; line-height: 1.5; background: var(--code-bg);
+    border: 1px solid var(--line); border-left: 4px solid var(--blue); border-radius: 5px; padding: 12px 14px;
+    margin: 12px 0; overflow-x: auto; font-variant-ligatures: none; }
+  pre code { background: none; border: 0; padding: 0; font-size: inherit; }
+  pre .file { display: block; color: var(--muted); font-size: 12.5px; margin-bottom: 6px; font-weight: 600; }
+  .c { color: #6a737d; } .k { color: #a626a4; } .s { color: #2b8a3e; } .t { color: #0b7285; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 15px; }
+  th, td { border: 1px solid var(--line); padding: 7px 10px; text-align: left; vertical-align: top; }
+  th { background: var(--soft); font-weight: 600; }
+  .box { border-radius: 7px; padding: 12px 16px; margin: 14px 0; border: 1px solid; break-inside: avoid; }
+  .box b.lbl { display: block; margin-bottom: 4px; }
+  .box > :last-child { margin-bottom: 0; }
+  .tip { background: var(--green-soft); border-color: #b5dfc9; }
+  .warn { background: var(--amber-soft); border-color: #ecd3a6; }
+  .idea { background: var(--blue-soft); border-color: #c4d3f6; }
+  .err { background: var(--red-soft); border-color: #efc2bc; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .two > .box { margin: 0; }
+
+  /* Timeline navigation */
+  .timeline { position: sticky; top: 0; z-index: 5; background: rgba(255,255,255,.96); border-bottom: 1px solid var(--line);
+    backdrop-filter: blur(4px); }
+  .timeline ol { list-style: none; margin: 0 auto; padding: 10px 24px; max-width: 1060px; display: flex; gap: 6px;
+    overflow-x: auto; scrollbar-width: thin; }
+  .timeline li { margin: 0; flex: none; }
+  .timeline a { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; color: var(--ink); font-size: 13px;
+    border: 1px solid var(--line); border-radius: 16px; padding: 3px 10px 3px 4px; white-space: nowrap; background: #fff; }
+  .timeline a:hover, .timeline a.active { border-color: var(--blue); color: var(--blue); background: var(--blue-soft); }
+  .timeline .n { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--blue);
+    color: #fff; font-size: 11px; font-weight: 700; }
+
+  /* Stages */
+  .stage { margin-top: 56px; padding-top: 8px; border-top: 2px solid var(--line); }
+  .stage-head { display: flex; gap: 14px; align-items: flex-start; margin: 14px 0 12px; }
+  .stage-head .num { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%;
+    background: var(--blue); color: #fff; font-weight: 700; font-size: 20px; }
+  .when { color: var(--muted); font-size: 14px; margin: 2px 0 0; }
+  .tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+  .tag { font-size: 12.5px; font-weight: 600; padding: 1px 9px; border-radius: 10px; background: var(--violet-soft); color: var(--violet); }
+  .tag.azure { background: var(--blue-soft); color: var(--blue); }
+
+  /* Diagrams */
+  figure { margin: 18px 0; }
+  .diagram-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+  .diagram-wrap svg { display: block; width: 100%; min-width: 760px; height: auto; }
+  figcaption { font-size: 14px; color: var(--muted); text-align: center; margin-top: 6px; }
+  svg text { font-family: "Segoe UI", system-ui, sans-serif; }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 13px; color: var(--muted); margin: 10px 0; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend i { display: inline-block; width: 14px; height: 14px; border-radius: 3px; border: 1.5px solid; }
+  .legend svg { width: 34px; height: 10px; }
+  .legend .new { font-style: normal; font-size: 10px; font-weight: 700; color: #fff; background: var(--green); border-radius: 8px;
+    padding: 0 6px; width: auto; height: auto; border: 0; }
+
+  @media (max-width: 760px) {
+    .two { grid-template-columns: 1fr; }
+    h1 { font-size: 28px; }
+    /* Wide tables scroll inside themselves instead of widening the page. */
+    table { display: block; overflow-x: auto; }
+  }
+  @media print {
+    .timeline { display: none; }
+    .stage { break-before: page; border-top: 0; margin-top: 0; }
+    .diagram-wrap svg { min-width: 0; }
+  }
+</style>
+</head>
+<body>
+
+<nav class="timeline" aria-label="Fases">
+  <ol>
+    <li><a href="#f1"><span class="n">1</span>Uma VM</a></li>
+    <li><a href="#f2"><span class="n">2</span>RBAC, PBAC, ABAC</a></li>
+    <li><a href="#f3"><span class="n">3</span>Phishing e 2FA</a></li>
+    <li><a href="#f4"><span class="n">4</span>CI/CD</a></li>
+    <li><a href="#f5"><span class="n">5</span>Deploy sem queda</a></li>
+    <li><a href="#f6"><span class="n">6</span>Observabilidade</a></li>
+    <li><a href="#f7"><span class="n">7</span>Vendas</a></li>
+    <li><a href="#f8"><span class="n">8</span>Compras</a></li>
+    <li><a href="#f9"><span class="n">9</span>Mensageria</a></li>
+    <li><a href="#f10"><span class="n">10</span>Dual write</a></li>
+    <li><a href="#f11"><span class="n">11</span>Escala</a></li>
+    <li><a href="#f12"><span class="n">12</span>Final</a></li>
+  </ol>
+</nav>
+
+<div class="page">
+
+<h1>Evolução da arquitetura na Azure</h1>
+<p class="lead">Da planilha a microsserviços com mensageria: a história de uma loja em crescimento rápido, em que cada peça de tecnologia entra para resolver um problema que de fato aconteceu.</p>
+<p class="meta">Estudo de caso fictício para a PoC · .NET 10 em Docker · Azure Container Apps, Key Vault, Service Bus e PostgreSQL Flexible Server · Keycloak</p>
+
+<h3>A loja</h3>
+<p>A <strong>Loja Aurora</strong> vende produtos de alto valor que ficam só em mostruário: nenhuma unidade tem estoque. Todo o estoque é central e atende todas as unidades e todos os vendedores. As vendas cresceram de repente, com milhares de vendas por dia e centenas de vendedores, e o controle por planilhas Excel ficou insustentável:</p>
+<ul>
+  <li>dois vendedores vendiam a última unidade ao mesmo tempo;</li>
+  <li>as planilhas tinham conflitos de edição e nenhum histórico de quem mudou o quê;</li>
+  <li>os compradores só descobriam que faltava produto quando a venda já tinha sido feita.</li>
+</ul>
+<p>A Aurora contratou a empresa para construir um sistema de usuários internos, compras de estoque e vendas. A arquitetura evolui em 12 fases ao longo de cerca de um ano e meio.</p>
+
+<h3>O domínio (DDD desde o primeiro dia)</h3>
+<p>DDD entra por boa prática, não por causa de um incidente. Mesmo num único processo, o código já nasce separado em <em>bounded contexts</em>, cada um com o próprio modelo e as próprias tabelas. Um contexto não lê as tabelas do outro. Essa decisão, barata no começo, é o que permite extrair microsserviços nas fases 7 e 8 sem reescrever o sistema.</p>
+<table>
+  <tr><th>Contexto</th><th>Responsabilidade</th><th>Agregados (simplificados)</th><th>Eventos que publica</th></tr>
+  <tr><td><strong>Estoque</strong></td><td>Saldo central de cada produto, reservas e baixas</td><td><code>Produto</code>, <code>Saldo</code>, <code>Reserva</code></td><td><code>EstoqueBaixo</code></td></tr>
+  <tr><td><strong>Compras</strong></td><td>Pedidos a fornecedores e recebimento de mercadoria</td><td><code>PedidoDeCompra</code>, <code>Fornecedor</code></td><td><code>CompraRecebida</code></td></tr>
+  <tr><td><strong>Vendas</strong></td><td>Vendas, descontos e cancelamentos feitos pelos vendedores</td><td><code>Venda</code>, <code>ItemDeVenda</code></td><td><code>VendaConfirmada</code>, <code>VendaCancelada</code></td></tr>
+  <tr><td>Identidade e acesso</td><td>Subdomínio genérico, que a equipe não escreve: login, senhas e papéis ficam no Keycloak. A aplicação guarda só o perfil de cada usuário.</td><td><code>Perfil</code> (unidade, alçada)</td><td>—</td></tr>
+</table>
+
+<h3>Como ler os diagramas</h3>
+<div class="legend" id="legend"></div>
+
+<!-- ============================================================ 1 -->
+<section class="stage" id="f1">
+  <div class="stage-head"><span class="num">1</span><div><h2>Ponto de partida: tudo numa Azure VM</h2><p class="when">Mês 0 · entrar em produção rápido e barato</p></div></div>
+  <div class="two">
+    <div class="box err"><b class="lbl">Problema</b>As planilhas não aguentam milhares de vendas por dia. O cliente precisa de um sistema funcionando em semanas, com orçamento curto.</div>
+    <div class="box tip"><b class="lbl">Decisão</b>
+      <ul>
+        <li>Um <strong>monólito modular</strong> em .NET, empacotado em Docker.</li>
+        <li>Tudo com Docker Compose numa única Azure VM, junto com o Nginx e o PostgreSQL.</li>
+        <li>O login fica no <strong>Keycloak</strong> desde o primeiro dia, com OpenID Connect. A aplicação só valida o token JWT.</li>
+        <li>Papéis do Keycloak (RBAC): Administrador, Gestor de estoque, Comprador, Gerente e Vendedor.</li>
+      </ul></div>
+  </div>
+  <figure><div class="diagram-wrap" data-diagram="f1" aria-label="Uma Azure VM com Nginx, Keycloak, o monólito e o PostgreSQL"></div>
+    <figcaption>Um único servidor: proxy, login, aplicação e banco no mesmo Docker Compose.</figcaption></figure>
+  <h3>Por que assim</h3>
+  <p>A equipe é pequena e o domínio ainda está sendo descoberto. Microsserviços agora seriam custo e complexidade sem problema para resolver. A VM é barata, a equipe já conhece Docker Compose, e o monólito modular mantém as fronteiras de domínio prontas para o futuro.</p>
+  <h3>Por que Keycloak desde o primeiro dia</h3>
+  <p>Login não é o negócio da Aurora: é um subdomínio genérico, que toda empresa precisa e nenhuma ganha nada escrevendo de novo. A equipe preferiu um provedor de identidade pronto a construir o login dentro da aplicação, por quatro motivos:</p>
+  <ul>
+    <li><strong>Segurança vem por configuração, não por código.</strong> 2FA, bloqueio por força bruta, recuperação de senha, sessões e trilha de eventos já existem e são mantidos por uma comunidade grande.</li>
+    <li><strong>OpenID Connect padrão.</strong> O app dos vendedores, previsto no roadmap, e qualquer serviço futuro usam o mesmo login, sem retrabalho.</li>
+    <li><strong>A aplicação fica simples.</strong> Ela só valida tokens JWT, com assinatura conferida pelas chaves públicas do Keycloak.</li>
+    <li><strong>Usuários e papéis num console.</strong> O administrador da Aurora cria vendedores e muda papéis sem pedir nada à equipe de desenvolvimento.</li>
+  </ul>
+  <p>O custo é mais um container e um banco para operar, e uma curva de aprendizado. Para um sistema com centenas de usuários internos e crescendo, a equipe aceitou.</p>
+  <div class="box warn"><b class="lbl">Riscos aceitos conscientemente (cada um vira uma fase adiante)</b>
+    <ul>
+      <li>Ponto único de falha: se a VM cai, tudo cai (fases 5 e 11).</li>
+      <li>Deploy manual por SSH, sem testes obrigatórios (fase 4).</li>
+      <li>Senha do banco num arquivo <code>.env</code> na VM (fase 4).</li>
+      <li>Keycloak com a configuração padrão: 2FA opcional e eventos de login não gravados (fase 3).</li>
+      <li>Backup só da VM inteira, uma vez por dia (fase 3).</li>
+      <li>Logs só no console do container (fase 6).</li>
+    </ul>
+  </div>
+  <div class="tags"><span class="tag">DDD</span><span class="tag">Monólito modular</span><span class="tag">Keycloak</span><span class="tag">OpenID Connect · JWT</span><span class="tag">RBAC</span><span class="tag azure">Azure VM</span><span class="tag">Docker</span></div>
+  <div class="box idea"><b class="lbl">Na PoC</b>Um <code>docker compose up</code> local reproduz essa fase. Os três contextos ficam em pastas separadas da mesma solução, com regras de dependência entre os projetos.</div>
+</section>
+
+<!-- ============================================================ 2 -->
+<section class="stage" id="f2">
+  <div class="stage-head"><span class="num">2</span><div><h2>Autorização: de RBAC para RBAC + PBAC + ABAC</h2><p class="when">Mês 2 · 300 vendedores em 12 unidades</p></div></div>
+  <div class="two">
+    <div class="box err"><b class="lbl">Problema</b>A auditoria interna encontrou três casos:
+      <ul>
+        <li>uma gerente da unidade Norte cancelou vendas da unidade Sul para melhorar a meta da sua unidade;</li>
+        <li>um vendedor deu 35% de desconto a um conhecido;</li>
+        <li>um comprador júnior aprovou um pedido de R$ 250 mil.</li>
+      </ul>
+      Nenhum quebrou o RBAC: o papel "Gerente" pode cancelar vendas, só que <em>qualquer</em> venda.</div>
+    <div class="box tip"><b class="lbl">Decisão</b>Manter o RBAC para dizer <em>o que cada função faz</em> e somar duas camadas:
+      <ul>
+        <li><strong>PBAC:</strong> regras em políticas nomeadas, como <code>CancelarVenda</code>, <code>ConcederDesconto</code> e <code>AprovarCompra</code>, num lugar só e testáveis.</li>
+        <li><strong>ABAC:</strong> as políticas comparam <strong>atributos</strong> do usuário (unidade, alçada), do recurso (unidade da venda, valor) e da ação (percentual de desconto).</li>
+      </ul></div>
+  </div>
+  <figure><div class="diagram-wrap" data-diagram="f2" aria-label="Fluxo de autorização com RBAC, PBAC e ABAC"></div>
+    <figcaption>A gerente tem o papel certo (RBAC passa), mas a venda é de outra unidade (ABAC nega).</figcaption></figure>
+  <h3>Por que não só mais papéis</h3>
+  <p>A primeira ideia foi criar papéis como "GerenteNorte" e "GerenteSulAté5mil". Com 12 unidades, 4 faixas de alçada e 5 funções, seriam 240 papéis, e cada nova unidade multiplicaria o problema. Essa é a <strong>explosão de papéis</strong>. Atributos resolvem isso com uma regra só: "a unidade do usuário é igual à unidade da venda e o valor está dentro da alçada dele".</p>
+  <p>A unidade e a alçada são atributos do usuário no Keycloak. Um mapeador de claims coloca esses atributos no token, e a API lê cada um como claim, sem consultar o banco a cada requisição.</p>
+  <pre><span class="file">Vendas/Autorizacao/CancelarVendaHandler.cs</span><code><span class="c">// Resource-based authorization: the rule needs the sale itself, not only the user.</span>
+<span class="k">public sealed class</span> <span class="t">CancelarVendaHandler</span> : <span class="t">AuthorizationHandler</span>&lt;<span class="t">CancelarVendaRequirement</span>, <span class="t">Venda</span>&gt;
+{
+    <span class="k">protected override</span> <span class="t">Task</span> HandleRequirementAsync(
+        <span class="t">AuthorizationHandlerContext</span> context, <span class="t">CancelarVendaRequirement</span> requirement, <span class="t">Venda</span> venda)
+    {
+        <span class="k">var</span> mesmaUnidade = context.User.FindFirstValue(<span class="s">"unidade"</span>) == venda.Unidade;
+        <span class="k">var</span> dentroDaAlcada = venda.Valor &lt;= context.User.AlcadaDeCancelamento();
+
+        <span class="k">if</span> (context.User.IsInRole(<span class="s">"Gerente"</span>) &amp;&amp; mesmaUnidade &amp;&amp; dentroDaAlcada)
+            context.Succeed(requirement);
+
+        <span class="k">return</span> <span class="t">Task</span>.CompletedTask;
+    }
+}
+
+<span class="c">// In the use case: await authorization.AuthorizeAsync(User, venda, "CancelarVenda")</span></code></pre>
+  <div class="tags"><span class="tag">Autorização</span><span class="tag">RBAC</span><span class="tag">PBAC</span><span class="tag">ABAC</span><span class="tag">Resource-based authorization</span></div>
+  <div class="box idea"><b class="lbl">Na PoC</b>Dois usuários de teste: a gerente da unidade Norte cancela uma venda da Norte (200) e tenta cancelar uma da Sul (403). Os testes de unidade do handler cobrem cada atributo separadamente.</div>
+</section>
+
+<!-- ============================================================ 3 -->
+<section class="stage" id="f3">
+  <div class="stage-head"><span class="num">3</span><div><h2>Phishing: 2FA obrigatório e banco com restauração ao minuto</h2><p class="when">Mês 4 · o estoque amanheceu zerado</p></div></div>
+  <div class="two">
+    <div class="box err"><b class="lbl">Problema</b>Numa manhã, todo o estoque estava zerado, e a empresa recebeu um e-mail pedindo resgate pelos dados. O cliente perguntou se o sistema tinha sido invadido por falha no código. A auditoria mostrou que as alterações partiram da conta de um gestor de estoque. Ele negou ter feito aquilo, e a investigação descobriu que ele tinha recebido um e-mail falso, em nome da empresa, pedindo para "atualizar seus dados". Ao fazer isso, entregou o login e a senha.<br><br>A investigação levou dias porque o Keycloak estava com a configuração padrão, que não grava os eventos de login: foi preciso cruzar logs do Nginx para achar o IP do invasor. A recuperação usou o backup diário da VM, e as 14 horas anteriores foram recadastradas à mão.</div>
+    <div class="box tip"><b class="lbl">Decisão</b>
+      <ul>
+        <li>Treinamento de segurança.</li>
+        <li><strong>Autenticação em dois fatores obrigatória</strong> para todos, com código de app autenticador (TOTP).</li>
+        <li>Troca de todas as senhas e encerramento de todas as sessões abertas.</li>
+        <li>Detecção de força bruta ligada e <strong>eventos de login e de administração gravados</strong>, com IP e dispositivo.</li>
+        <li>Banco migrado para o <strong>Azure Database for PostgreSQL Flexible Server</strong>, com backup automático e restauração ao minuto (point-in-time restore).</li>
+      </ul></div>
+  </div>
+  <figure><div class="diagram-wrap" data-diagram="f3" aria-label="VM com Keycloak e o monólito, banco gerenciado fora da VM"></div>
+    <figcaption>O Nginx manda o login para o Keycloak e as chamadas da API, com o token JWT, para o monólito. O banco sai da VM.</figcaption></figure>
+  <h3>Uma tarde de configuração, nenhuma linha de código</h3>
+  <p>Como o login já estava no Keycloak desde a fase 1, a resposta ao incidente foi toda configuração do realm, feita no mesmo dia:</p>
+  <ul>
+    <li><strong>2FA:</strong> ação obrigatória <em>Configurar OTP</em> para todos os usuários e fluxo de login que exige o código. No primeiro acesso, cada pessoa cadastra o app autenticador.</li>
+    <li><strong>Contas comprometidas:</strong> todas as sessões encerradas pelo console e ação obrigatória <em>Atualizar senha</em> para todos.</li>
+    <li><strong>Força bruta:</strong> bloqueio temporário depois de 5 tentativas erradas.</li>
+    <li><strong>Eventos:</strong> gravação de logins, falhas e alterações administrativas, com retenção de 90 dias e alerta na fase 6.</li>
+  </ul>
+  <p>A aplicação não mudou: ela continua validando o mesmo token JWT.</p>
+  <div class="box idea"><b class="lbl">Se o login tivesse sido escrito na aplicação</b>Com o ASP.NET Core Identity, por exemplo, o TOTP existe, mas a equipe teria de construir sob pressão tudo em volta:
+    <ul>
+      <li>as telas de cadastro e recuperação do segundo fator;</li>
+      <li>a obrigatoriedade por papel;</li>
+      <li>o bloqueio configurável;</li>
+      <li>o painel para derrubar sessões;</li>
+      <li>a trilha de eventos.</li>
+    </ul>
+    Seriam semanas de código de segurança em vez de uma tarde de configuração. Foi o que justificou a escolha da fase 1.</div>
+  <div class="box tip"><b class="lbl">A lição</b>Não faltou ferramenta, faltou configuração: 2FA opcional e eventos desligados são o padrão do Keycloak. Desde então, a configuração do realm é exportada e revisada como código, e o 2FA obrigatório é verificado em cada ambiente.</div>
+  <div class="box warn"><b class="lbl">Custo da decisão</b>Mais atrito para os usuários, que precisam cadastrar o app autenticador. Também é preciso um processo para quem perde o celular: o gestor da unidade confirma a identidade, e o administrador reseta o segundo fator.</div>
+  <div class="tags"><span class="tag">Autenticação</span><span class="tag">2FA (TOTP)</span><span class="tag">Keycloak (configuração do realm)</span><span class="tag">Eventos de login</span><span class="tag azure">Azure Database for PostgreSQL</span><span class="tag">Point-in-time restore</span></div>
+  <div class="box idea"><b class="lbl">Na PoC</b>Um realm do Keycloak importado de um JSON no Docker Compose. O login pede o código do app autenticador, cinco senhas erradas bloqueiam a conta, e o painel de eventos mostra o IP de cada tentativa.</div>
+</section>
+
+<!-- ============================================================ 4 -->
+<section class="stage" id="f4">
+  <div class="stage-head"><span class="num">4</span><div><h2>CI/CD: nada chega à produção sem testes</h2><p class="when">Mês 6 · deploys manuais causando incidentes</p></div></div>
+  <div class="two">
+    <div class="box err"><b class="lbl">Problema</b>Em um mês, quatro incidentes vieram do jeito de publicar:
+      <ul>
+        <li>uma versão com teste quebrado derrubou o fechamento de vendas por 2 horas;</li>
+        <li>uma build feita na máquina de um dev, com configuração de teste, apontou a produção para o banco de homologação;</li>
+        <li>ninguém sabia dizer qual versão estava rodando;</li>
+        <li>a connection string de produção apareceu num commit.</li>
+      </ul></div>
+    <div class="box tip"><b class="lbl">Decisão</b>
+      <ul>
+        <li><strong>Azure Pipelines</strong>: o PR só entra com build, testes de unidade e testes de integração (Testcontainers com PostgreSQL) passando.</li>
+        <li>Imagem Docker com a tag do commit no <strong>Azure Container Registry</strong>.</li>
+        <li>Deploy automático em homologação e, com aprovação, em produção.</li>
+        <li>A VM dá lugar ao <strong>Azure Container Apps</strong>.</li>
+        <li>Segredos no <strong>Azure Key Vault</strong>, lidos pela Managed Identity de cada app.</li>
+      </ul></div>
+  </div>
+  <figure><div class="diagram-wrap" data-diagram="f4" aria-label="Pipeline do repositório até o Container Apps, com Key Vault"></div>
+    <figcaption>O PR dispara a pipeline, que testa, publica a imagem no registry e cria a revisão nova. A mesma imagem testada em homologação é promovida para produção. Nenhum segredo fica no repositório nem na pipeline.</figcaption></figure>
+  <h3>Por que essas peças</h3>
+  <ul>
+    <li><strong>Imagem imutável por commit:</strong> o que roda em produção é exatamente o que passou nos testes, e a tag responde "qual versão está no ar?".</li>
+    <li><strong>Container Apps em vez da VM:</strong> não há sistema operacional para atualizar nem Nginx para configurar, e HTTPS e certificados são gerenciados. Revisões, escala automática (KEDA) e jobs são nativos e serão usados nas fases 5, 10 e 11.
+      <ul>
+        <li><em>AKS</em> exigiria operar um cluster.</li>
+        <li><em>App Service</em> não tem escala por eventos tão direta.</li>
+      </ul></li>
+    <li><strong>Key Vault com Managed Identity:</strong> o app se autentica no Key Vault pela própria identidade, sem senha guardada em lugar nenhum. A senha vazada foi trocada no Key Vault, e as revisões passaram a ler o valor novo sem mudança de código.</li>
+  </ul>
+  <div class="tags"><span class="tag">CI/CD</span><span class="tag">Docker</span><span class="tag azure">Azure Pipelines</span><span class="tag azure">Azure Container Registry</span><span class="tag azure">Azure Container Apps</span><span class="tag azure">Azure Key Vault</span><span class="tag">Managed Identity</span></div>
+  <div class="box idea"><b class="lbl">Na PoC</b>Um PR com um teste quebrado fica bloqueado na pipeline. No portal, o app mostra a imagem com a tag do commit, e a connection string aparece como referência ao Key Vault, nunca como texto.</div>
+</section>
+
+<!-- ============================================================ 5 -->
+<section class="stage" id="f5">
+  <div class="stage-head"><span class="num">5</span><div><h2>Deploy sem interromper as vendas</h2><p class="when">Mês 7 · a loja vende 24 horas por dia</p></div></div>
+  <div class="two">
+    <div class="box err"><b class="lbl">Problema</b>Cada deploy reiniciava a única réplica, deixando o sistema fora do ar por 30 a 60 segundos. Num deploy, uma migração que renomeou uma coluna travou as vendas por 4 minutos. Como a loja vende o tempo todo, cada deploy custava vendas, e o cliente exigiu que isso parasse.</div>
+    <div class="box tip"><b class="lbl">Decisão</b>
+      <ul>
+        <li><strong>Pelo menos 2 réplicas</strong> atrás do ingress, que é o balanceador de carga do Container Apps.</li>
+        <li><strong>Modo de múltiplas revisões (blue-green):</strong> a versão nova sobe ao lado da antiga, com 0% do tráfego.</li>
+        <li><strong>Sondas de prontidão:</strong> a versão nova só recebe tráfego quando está pronta.</li>
+        <li><strong>Migrações compatíveis</strong>, rodadas num Container Apps Job antes do deploy.</li>
+        <li><strong>PostgreSQL com alta disponibilidade</strong> entre zonas.</li>
+      </ul></div>
+  </div>
+  <figure><div class="diagram-wrap" data-diagram="f5" aria-label="Duas revisões do app com divisão de tráfego e banco com standby"></div>
+    <figcaption>A v42 recebe tráfego só depois de pronta. Se der errado, o tráfego volta para a v41 em segundos.</figcaption></figure>
+  <h3>Como o deploy acontece</h3>
+  <ol>
+    <li>A pipeline roda o job de migração. As migrações são <strong>expand/contract</strong>: renomear uma coluna vira "criar a coluna nova e copiar os dados", e a remoção da antiga só acontece num deploy seguinte. Assim, as duas versões funcionam com o mesmo banco.</li>
+    <li>A revisão v42 sobe com 0% do tráfego. As sondas de startup e de prontidão (readiness) confirmam que ela conectou ao banco e aqueceu.</li>
+    <li>Testes de fumaça rodam no endereço próprio da revisão.</li>
+    <li>O tráfego vai para a v42, direto ou como canário (10% e depois 100%). A v41 termina as requisições em andamento (desligamento gracioso) e é desativada.</li>
+  </ol>
+  <p>No banco, a alta disponibilidade entre zonas mantém um <strong>standby síncrono</strong> em outra zona. Manutenções do Azure e falhas de zona viram um failover automático, em vez de uma queda.</p>
+  <div class="tags"><span class="tag">Zero downtime</span><span class="tag">Blue-green / canário</span><span class="tag">Replicação de containers</span><span class="tag">Load balancer</span><span class="tag">Replicação de banco (standby)</span><span class="tag azure">Container Apps Jobs</span></div>
+  <div class="box idea"><b class="lbl">Na PoC</b>Um teste de carga (k6) cria vendas sem parar enquanto a pipeline publica uma versão nova. O resultado esperado é zero erros. Para comparar, o mesmo teste com uma réplica só e modo de revisão única mostra os erros.</div>
+</section>
+
+<!-- ============================================================ 6 -->
+<section class="stage" id="f6">
+  <div class="stage-head"><span class="num">6</span><div><h2>Observabilidade: logs, métricas e traces</h2><p class="when">Mês 9 · problemas "misteriosos"</p></div></div>
+  <div class="two">
+    <div class="box err"><b class="lbl">Problema</b>
+      <ul>
+        <li>Lentidões em alguns horários e reinícios sem explicação.</li>
+        <li>A equipe ficava sabendo pelos vendedores.</li>
+        <li>Os logs estavam espalhados pelo console de cada réplica e se perdiam quando a réplica reiniciava.</li>
+        <li>Ninguém conseguia dizer onde uma requisição lenta gastava o tempo.</li>
+      </ul></div>
+    <div class="box tip"><b class="lbl">Decisão</b><strong>OpenTelemetry</strong> no .NET, exportando para o <strong>Azure Monitor</strong>:
+      <ul>
+        <li>logs estruturados no <strong>Log Analytics</strong>;</li>
+        <li>métricas e traces distribuídos no <strong>Application Insights</strong>;</li>
+        <li>alertas para agir <em>antes</em> do cliente perceber.</li>
+      </ul></div>
+  </div>
+  <figure><div class="diagram-wrap" data-diagram="f6" aria-label="Telemetria indo para Application Insights, Log Analytics e Azure Monitor, e réplica de leitura do banco"></div>
+    <figcaption>A telemetria revelou dois problemas. Um deles foi resolvido aqui com a réplica de leitura.</figcaption></figure>
+  <h3>Alertas configurados</h3>
+  <table>
+    <tr><th>Sinal</th><th>Regra</th><th>Por quê</th></tr>
+    <tr><td>Memória por réplica</td><td>acima de 80% por 10 minutos</td><td>Avisa antes do container ser encerrado por falta de memória</td></tr>
+    <tr><td>Latência</td><td>p95 acima de 2 s por 5 minutos</td><td>Lentidão aparece antes de virar queda</td></tr>
+    <tr><td>Erros</td><td>mais de 1% de respostas 5xx</td><td>Regressão logo depois de um deploy</td></tr>
+    <tr><td>Vendas por minuto</td><td>queda de 50% em relação à mesma hora da semana anterior</td><td>Métrica de negócio: pega o que as métricas técnicas não veem</td></tr>
+    <tr><td>Logins com falha (Keycloak)</td><td>pico de falhas por IP</td><td>Indício de ataque de força bruta ou de credenciais vazadas</td></tr>
+  </table>
+  <h3>O que a telemetria revelou</h3>
+  <ol>
+    <li><strong>Vendas consome memória o dia todo.</strong> O cache do catálogo e os carrinhos ficam na memória do processo e só crescem, até a réplica ser encerrada. Isso leva à <a href="#f7">fase 7</a>.</li>
+    <li><strong>Relatórios disputam o banco com as vendas.</strong> Os traces mostraram consultas de 8 s, dos dashboards dos gerentes, no mesmo banco que grava as vendas. A solução foi uma <strong>réplica de leitura</strong> do Flexible Server: relatórios leem dela, com segundos de atraso aceitáveis, e o primário fica livre para as escritas.</li>
+  </ol>
+  <div class="tags"><span class="tag">Observabilidade</span><span class="tag">OpenTelemetry</span><span class="tag azure">Application Insights</span><span class="tag azure">Log Analytics</span><span class="tag azure">Azure Monitor</span><span class="tag">Replicação de banco (réplica de leitura)</span></div>
+  <div class="box idea"><b class="lbl">Na PoC</b>Endpoints de caos, ligados só no ambiente de demonstração por uma flag:
+    <ul>
+      <li><code>/caos/memoria?mb=50</code> guarda blocos de memória que nunca são liberados, e o alerta de memória dispara;</li>
+      <li><code>/caos/lento?ms=5000</code> atrasa a resposta, e o trace mostra exatamente qual etapa demorou.</li>
+    </ul></div>
+</section>
+
+<!-- ============================================================ 7 -->
+<section class="stage" id="f7">
+  <div class="stage-head"><span class="num">7</span><div><h2>Strangler fig: Vendas vira um microsserviço</h2><p class="when">Mês 11 · escalar Vendas sem escalar todo o resto</p></div></div>
+  <div class="two">
+    <div class="box err"><b class="lbl">Problema</b>Vendas usa cerca de 70% da memória do monólito. Para dar mais recursos a Vendas, era preciso aumentar o monólito inteiro, junto com Estoque e Compras, que não precisavam, e pagar por isso. Além disso, Vendas muda toda semana, e cada deploy arriscava os outros contextos.</div>
+    <div class="box tip"><b class="lbl">Decisão</b>Extrair Vendas com o padrão <strong>strangler fig</strong>:
+      <ul>
+        <li>um gateway (YARP) passa a ficar na frente;</li>
+        <li>as rotas <code>/vendas/*</code> vão para o serviço novo, com 2 vCPU e 4 GiB;</li>
+        <li>o resto continua no monólito, que cai para 0,5 vCPU e 1 GiB.</li>
+      </ul>
+      O serviço novo tem o <strong>próprio banco</strong>.</div>
+  </div>
+  <figure><div class="diagram-wrap" data-diagram="f7" aria-label="Gateway roteando vendas para o serviço novo e o resto para o monólito"></div>
+    <figcaption>O monólito é "estrangulado" rota a rota. Se algo der errado, basta voltar a rota para o monólito no gateway. O Keycloak foi omitido para simplificar.</figcaption></figure>
+  <h3>Por que foi rápido</h3>
+  <p>Como o contexto de Vendas já era isolado desde a fase 1, sem ler tabelas de outro contexto, extrair foi:</p>
+  <ul>
+    <li>mover o projeto para outro serviço;</li>
+    <li>criar o banco próprio e copiar os dados;</li>
+    <li>trocar as chamadas em processo ao Estoque por chamadas HTTP.</li>
+  </ul>
+  <p>É aqui que o DDD do primeiro dia se paga.</p>
+  <div class="tags"><span class="tag">Microsserviços</span><span class="tag">Strangler fig</span><span class="tag">Database per service</span><span class="tag">API gateway (YARP)</span></div>
+  <div class="box idea"><b class="lbl">Na PoC</b>O gateway lê as rotas da configuração. Trocar o destino de <code>/vendas/*</code> entre o monólito e o serviço novo mostra a migração gradual e o rollback.</div>
+</section>
+
+<!-- ============================================================ 8 -->
+<section class="stage" id="f8">
+  <div class="stage-head"><span class="num">8</span><div><h2>Compras também sai, e o HTTP vira um problema</h2><p class="when">Mês 13 · três serviços que se chamam</p></div></div>
+  <div class="two">
+    <div class="box err"><b class="lbl">Problema</b>O cálculo de reposição de Compras consumia CPU e travava o monólito. Compras foi extraído do mesmo jeito, para uma máquina menor que a de Vendas e maior que a do monólito (1 vCPU e 2 GiB). Mas agora os três serviços conversam por HTTP:
+      <ul>
+        <li>Vendas chama Estoque para reservar;</li>
+        <li>Compras chama Estoque para dar entrada;</li>
+        <li>Estoque chama Compras quando o saldo fica baixo.</li>
+      </ul></div>
+    <div class="box warn"><b class="lbl">Os problemas do HTTP síncrono entre serviços</b>
+      <ul>
+        <li><strong>Acoplamento temporal:</strong> se Estoque está fora do ar, a venda falha, mesmo que Vendas esteja saudável.</li>
+        <li><strong>Falhas em cascata:</strong> os timeouts se somam, e um serviço lento prende threads nos outros.</li>
+        <li><strong>Cada serviço conhece os outros:</strong> endereços e contratos de todos; com N serviços, até N×(N−1) ligações.</li>
+        <li><strong>Retries duplicam operações:</strong> reenviar uma requisição que falhou pode reservar duas vezes.</li>
+        <li><strong>Sem amortecimento:</strong> um pico em Vendas vira um pico imediato em Estoque.</li>
+      </ul></div>
+  </div>
+  <figure><div class="diagram-wrap" data-diagram="f8" aria-label="Três serviços ligados por chamadas HTTP em vários sentidos"></div>
+    <figcaption>As linhas vermelhas são chamadas síncronas. Cada serviço novo aumenta essa teia.</figcaption></figure>
+  <div class="tags"><span class="tag">Microsserviços</span><span class="tag">Acoplamento</span><span class="tag">Resiliência</span></div>
+</section>
+
+<!-- ============================================================ 9 -->
+<section class="stage" id="f9">
+  <div class="stage-head"><span class="num">9</span><div><h2>Mensageria com Azure Service Bus</h2><p class="when">Mês 14 · cada serviço diz o que publica e o que quer ouvir</p></div></div>
+  <div class="two">
+    <div class="box err"><b class="lbl">Problema</b>A teia de chamadas HTTP da fase 8. Uma queda de 3 minutos no Estoque impediu vendas em todas as unidades, e o próximo serviço planejado (notas fiscais) teria de se integrar com os três.</div>
+    <div class="box tip"><b class="lbl">Decisão</b>Proposta do desenvolvedor responsável: um <strong>Azure Service Bus</strong> no plano Standard, com tópicos e assinaturas. Cada serviço publica os eventos do seu domínio e assina só os que lhe interessam. Ninguém precisa saber quem são os outros: a mensageria cuida da distribuição.</div>
+  </div>
+  <figure><div class="diagram-wrap" data-diagram="f9" aria-label="Serviços publicando e assinando tópicos no Service Bus"></div>
+    <figcaption>Os serviços não se chamam mais. Eles conversam por eventos.</figcaption></figure>
+  <table>
+    <tr><th>Tópico</th><th>Quem publica</th><th>Quem assina</th><th>O que acontece</th></tr>
+    <tr><td><code>venda-confirmada</code></td><td>Vendas</td><td>Estoque</td><td>Baixa o saldo central</td></tr>
+    <tr><td><code>estoque-baixo</code></td><td>Estoque</td><td>Compras</td><td>Sugere um pedido de reposição</td></tr>
+    <tr><td><code>compra-recebida</code></td><td>Compras</td><td>Estoque</td><td>Dá entrada no saldo</td></tr>
+  </table>
+  <ul>
+    <li><strong>Estoque fora do ar?</strong> As mensagens esperam na assinatura e são processadas quando ele volta. A venda não falha.</li>
+    <li><strong>Pico de vendas?</strong> O tópico amortece, e o Estoque consome no próprio ritmo.</li>
+    <li><strong>Serviço novo?</strong> O de notas fiscais só assina <code>venda-confirmada</code>, sem mexer em nenhum outro serviço.</li>
+  </ul>
+  <div class="box warn"><b class="lbl">Consistência eventual</b>A venda é confirmada ao cliente na hora, e a baixa no estoque acontece segundos depois. Para não vender o que não existe, Vendas consulta uma projeção de saldo disponível, alimentada pelos eventos do Estoque. No caso raro de falta, um evento de compensação coloca a venda em "aguardando reposição". Isso é mensageria entre serviços: <strong>o cliente nunca fica numa fila esperando resposta</strong>.</div>
+  <div class="tags"><span class="tag">Mensageria</span><span class="tag azure">Azure Service Bus</span><span class="tag">Publish/subscribe</span><span class="tag">Consistência eventual</span></div>
+  <div class="box idea"><b class="lbl">Na PoC</b>Pare o container de Estoque, faça vendas, e veja as mensagens acumularem na assinatura (Service Bus Explorer, no portal). Ao subir o Estoque de novo, o saldo se ajusta sozinho.</div>
+</section>
+
+<!-- ============================================================ 10 -->
+<section class="stage" id="f10">
+  <div class="stage-head"><span class="num">10</span><div><h2>O problema da escrita dupla (dual write) e o outbox</h2><p class="when">Mês 15 · vendas sem baixa de estoque</p></div></div>
+  <div class="two">
+    <div class="box err"><b class="lbl">Problema</b>A conciliação mensal encontrou 37 vendas confirmadas que nunca baixaram o estoque. Em cada uma, a venda foi gravada no banco (COMMIT), e a publicação no Service Bus falhou logo depois, por um erro de rede ou porque a réplica foi reiniciada entre uma coisa e outra. Inverter a ordem cria o problema oposto: o estoque baixa por uma venda que não foi gravada.<br><br>São dois sistemas e não existe transação entre eles. Esse é o <strong>dual write problem</strong>.</div>
+    <div class="box tip"><b class="lbl">Decisão</b><strong>Transactional outbox:</strong> a venda e o evento são gravados na <em>mesma transação</em>, o evento numa tabela <code>outbox</code>. Um publicador em segundo plano lê os eventos pendentes, publica no Service Bus e marca como enviados. Os consumidores são <strong>idempotentes</strong>.</div>
+  </div>
+  <figure><div class="diagram-wrap" data-diagram="f10" aria-label="Venda e evento gravados na mesma transação, publicador do outbox e consumidor idempotente"></div>
+    <figcaption>Ou a venda e o evento são gravados juntos, ou nenhum dos dois é gravado. A publicação pode atrasar, mas não se perde.</figcaption></figure>
+  <h3>As garantias, peça por peça</h3>
+  <ul>
+    <li><strong>Atomicidade:</strong> <code>INSERT</code> na tabela de vendas e na outbox, com um único <code>COMMIT</code>.</li>
+    <li><strong>Entrega "pelo menos uma vez":</strong> se o publicador cair depois de publicar e antes de marcar como enviado, o evento sai de novo.</li>
+    <li><strong>Duplicatas inofensivas:</strong>
+      <ul>
+        <li>o <code>MessageId</code> é o id do evento, e a detecção de duplicadas do Service Bus descarta repetições dentro de uma janela de tempo;</li>
+        <li>o Estoque guarda os ids já processados numa tabela inbox e ignora repetidos.</li>
+      </ul></li>
+    <li><strong>Falhas persistentes:</strong> depois de N tentativas, a mensagem vai para a fila de mensagens mortas, com alerta da fase 6.</li>
+  </ul>
+  <p><strong>Alternativas descartadas:</strong></p>
+  <ul>
+    <li><strong>Transação distribuída (2PC):</strong> não existe entre PostgreSQL e Service Bus.</li>
+    <li><strong>Change data capture com Debezium:</strong> resolveria, mas é mais infraestrutura para operar.</li>
+  </ul>
+  <div class="tags"><span class="tag">Dual write problem</span><span class="tag">Transactional outbox</span><span class="tag">Idempotência (inbox)</span><span class="tag">Dead-letter queue</span></div>
+  <div class="box idea"><b class="lbl">Na PoC</b>Uma flag de caos encerra o processo entre o <code>COMMIT</code> e a publicação. Quando o serviço volta, o evento é publicado e o estoque baixa. Reenviar a mesma mensagem duas vezes baixa o estoque uma vez só.</div>
+</section>
+
+<!-- ============================================================ 11 -->
+<section class="stage" id="f11">
+  <div class="stage-head"><span class="num">11</span><div><h2>Escala horizontal automática em vez de máquinas maiores</h2><p class="when">Mês 17 · Compras cai nos horários de pico</p></div></div>
+  <div class="two">
+    <div class="box err"><b class="lbl">Problema</b>Compras ficava lento e depois caía nas mesmas horas do dia, perto das 9h e das 14h, quando vendedores consultam a previsão de reposição e compradores fecham pedidos, prejudicando as vendas.
+      <ol>
+        <li>O dono dobrou a memória (2 → 4 GiB): melhorou, mas ainda caía.</li>
+        <li>Uma fila de espera para o cliente foi descartada: o cliente não pode ficar esperando.</li>
+        <li>Dobrou de novo (8 GiB): resolveu, mas agora paga 8 GiB 24 horas por dia para usar isso 2 horas por dia.</li>
+      </ol></div>
+    <div class="box tip"><b class="lbl">Decisão</b>Proposta do desenvolvedor responsável: <strong>escala horizontal automática</strong>, com réplicas de 2 GiB, de 2 a 10 conforme a demanda.
+      <ul>
+        <li>As regras KEDA do Container Apps observam requisições simultâneas, CPU e o tamanho da fila.</li>
+        <li>O ingress distribui a carga entre as réplicas.</li>
+        <li>Fora do pico, o serviço volta ao mínimo.</li>
+      </ul></div>
+  </div>
+  <figure><div class="diagram-wrap" data-diagram="f11" aria-label="Compras com várias réplicas e regras de escala"></div>
+    <figcaption>Paga-se pelas réplicas extras só nas horas de pico.</figcaption></figure>
+  <h3>Escala vertical vs. horizontal</h3>
+  <table>
+    <tr><th></th><th>Dobrar a memória (vertical)</th><th>Mais réplicas (horizontal)</th></tr>
+    <tr><td>Custo</td><td>Paga o pico 24 horas por dia</td><td>Paga o pico só quando ele acontece</td></tr>
+    <tr><td>Limite</td><td>O tamanho da maior máquina</td><td>O máximo de réplicas configurado</td></tr>
+    <tr><td>Falha de uma instância</td><td>Derruba o serviço</td><td>As outras réplicas seguem atendendo</td></tr>
+    <tr><td>Exigência</td><td>Nenhuma</td><td>Serviço sem estado em memória e banco preparado para mais conexões</td></tr>
+  </table>
+  <div class="box warn"><b class="lbl">Cuidados</b>
+    <ul>
+      <li><strong>Serviço sem estado:</strong> nada de sessão ou cache que precise estar na memória de uma réplica específica.</li>
+      <li><strong>Banco:</strong> o pool de conexões deve aguentar 10 réplicas ao mesmo tempo.</li>
+      <li><strong>Janela de estabilização:</strong> evita que as réplicas subam e desçam sem parar.</li>
+    </ul></div>
+  <div class="tags"><span class="tag">Replicação de containers</span><span class="tag">Autoscaling (KEDA)</span><span class="tag">Load balancer</span><span class="tag">Custo</span></div>
+  <div class="box idea"><b class="lbl">Na PoC</b>Um teste de carga com k6 mais <code>/caos/cpu?segundos=30</code> em Compras. No portal (ou com <code>az containerapp replica list</code>), as réplicas sobem de 2 para N e voltam a 2 alguns minutos depois do fim da carga.</div>
+</section>
+
+<!-- ============================================================ 12 -->
+<section class="stage" id="f12">
+  <div class="stage-head"><span class="num">12</span><div><h2>A arquitetura final</h2><p class="when">Mês 18 · cada peça com o motivo de existir</p></div></div>
+  <figure><div class="diagram-wrap" data-diagram="f12" aria-label="Arquitetura final na Azure"></div>
+    <figcaption>Do código à produção, com identidade, mensageria, dados e observabilidade.</figcaption></figure>
+
+  <h3>Cada peça e o problema que ela resolveu</h3>
+  <table>
+    <tr><th>Fase</th><th>Problema</th><th>Solução</th><th>Peças</th></tr>
+    <tr><td>1</td><td>Planilhas insustentáveis</td><td>Monólito modular com DDD e login num provedor de identidade</td><td>Azure VM, Docker, Keycloak</td></tr>
+    <tr><td>2</td><td>Gerente cancelando vendas de outra unidade</td><td>RBAC + PBAC + ABAC</td><td>Políticas e handlers de autorização do ASP.NET Core</td></tr>
+    <tr><td>3</td><td>Conta roubada por phishing</td><td>2FA obrigatório, eventos de login e restauração do banco ao minuto</td><td>Configuração do realm no Keycloak, PostgreSQL Flexible Server com PITR</td></tr>
+    <tr><td>4</td><td>Deploys manuais com bugs e segredo vazado</td><td>CI/CD com testes e segredos fora do código</td><td>Azure Pipelines, Container Registry, Container Apps, Key Vault</td></tr>
+    <tr><td>5</td><td>Sistema fora do ar a cada deploy</td><td>Blue-green com réplicas e migrações compatíveis</td><td>Revisões do Container Apps, ingress, Jobs, HA do PostgreSQL</td></tr>
+    <tr><td>6</td><td>Problemas sem causa conhecida</td><td>Logs, métricas, traces e alertas</td><td>OpenTelemetry, Application Insights, Log Analytics, Azure Monitor, réplica de leitura</td></tr>
+    <tr><td>7–8</td><td>Um contexto pesado obrigava a escalar tudo</td><td>Microsserviços com strangler fig e banco por serviço</td><td>Gateway YARP, novos apps no Container Apps</td></tr>
+    <tr><td>9</td><td>Teia de chamadas HTTP e falhas em cascata</td><td>Eventos com publish/subscribe</td><td>Azure Service Bus (tópicos e assinaturas)</td></tr>
+    <tr><td>10</td><td>Vendas sem baixa de estoque</td><td>Transactional outbox e consumidores idempotentes</td><td>Tabelas outbox e inbox, detecção de duplicadas, dead-letter</td></tr>
+    <tr><td>11</td><td>Pico de demanda e custo de máquinas grandes</td><td>Escala horizontal automática</td><td>Regras KEDA do Container Apps, balanceamento no ingress</td></tr>
+  </table>
+
+  <h3>Onde aparece cada conhecimento</h3>
+  <table>
+    <tr><th>Conhecimento</th><th>Fases</th></tr>
+    <tr><td>DDD com três bounded contexts</td><td>1, 7, 8</td></tr>
+    <tr><td>Autenticação e autorização</td><td>1, 2, 3</td></tr>
+    <tr><td>Keycloak desde o início, e o que o ASP.NET Core Identity exigiria</td><td>1, 3</td></tr>
+    <tr><td>RBAC + PBAC + ABAC</td><td>2</td></tr>
+    <tr><td>Autenticação em dois fatores</td><td>3</td></tr>
+    <tr><td>Segredos e connection strings no Key Vault</td><td>4</td></tr>
+    <tr><td>CI/CD de aplicação .NET em Docker</td><td>4</td></tr>
+    <tr><td>Deploy sem interrupção</td><td>5</td></tr>
+    <tr><td>Observabilidade: logs, métricas e traces</td><td>6</td></tr>
+    <tr><td>Microsserviços (strangler fig)</td><td>7, 8</td></tr>
+    <tr><td>Azure Service Bus</td><td>9, 10</td></tr>
+    <tr><td>Dual write problem</td><td>10</td></tr>
+    <tr><td>Replicação de banco de dados</td><td>5 (standby síncrono), 6 (réplica de leitura)</td></tr>
+    <tr><td>Replicação de containers e load balancer</td><td>5, 11</td></tr>
+  </table>
+
+  <h3>Próximos passos possíveis</h3>
+  <ul>
+    <li><strong>Azure Front Door com WAF:</strong> proteção contra ataques na borda, limite de requisições e cache de conteúdo estático.</li>
+    <li><strong>Azure Cache for Redis:</strong> o cache do catálogo sai da memória dos serviços e passa a ser compartilhado entre as réplicas.</li>
+    <li><strong>Infraestrutura como código (Bicep ou Terraform):</strong> ambientes recriados de forma idêntica, revisados em PR.</li>
+    <li><strong>Segunda região:</strong> só se o negócio exigir continuidade mesmo com uma região inteira fora do ar. Custa caro, então precisa de motivo.</li>
+  </ul>
+</section>
+
+</div>
+
+<script>
+// Diagrams are described as data (nodes, groups and edges) and drawn as SVG when the page loads,
+// so every stage uses the same visual language and the page needs no external library.
+(() => {
+  const NS = "http://www.w3.org/2000/svg";
+
+  const KIND = {
+    client:        { fill: "#f4f6fa", stroke: "#8a94a6", label: "Pessoas" },
+    network:       { fill: "#e3f2fb", stroke: "#1b7fbf", label: "Entrada e rede" },
+    compute:       { fill: "#e8eefc", stroke: "#2f5fd0", label: "Aplicação" },
+    identity:      { fill: "#efe9fb", stroke: "#6b46c1", label: "Identidade" },
+    security:      { fill: "#fbf1df", stroke: "#b7791f", label: "Segurança e regras" },
+    data:          { fill: "#e4f4ec", stroke: "#1f8a5b", label: "Dados" },
+    messaging:     { fill: "#fdebe8", stroke: "#c0392b", label: "Mensageria" },
+    devops:        { fill: "#fcebf3", stroke: "#b83280", label: "Entrega (CI/CD)" },
+    observability: { fill: "#fdf1e7", stroke: "#c2571a", label: "Observabilidade" },
+  };
+
+  const STYLE = {
+    sync:      { color: "#5b6475", dash: "",    label: "Chamada síncrona" },
+    async:     { color: "#c0392b", dash: "7 5", label: "Mensagem assíncrona" },
+    bad:       { color: "#c0392b", dash: "",    label: "HTTP entre serviços (problema)" },
+    read:      { color: "#1f8a5b", dash: "5 4", label: "Leitura, validação ou replicação" },
+    deploy:    { color: "#b83280", dash: "2 4", label: "Entrega" },
+    telemetry: { color: "#c2571a", dash: "5 4", label: "Telemetria" },
+  };
+
+  // Stages 7 to 9 share one layout so the reader can compare them.
+  const services = (opts) => {
+    const nodes = [
+      { id: "users", k: "client", t: "Vendedores", s: "e funcionários", x: 15, y: 88, w: 150, h: 62 },
+      { id: "ingress", k: "network", t: "Ingress", s: "balanceador", x: 200, y: 88, w: 150, h: 62 },
+      { id: "gw", k: "network", t: "Gateway (YARP)", s: opts.gw, x: 415, y: 80, w: 230, h: 78, n: opts.gwNew },
+      { id: "vendas", k: "compute", t: "Vendas", s: "microsserviço\n2 vCPU · 4 GiB", x: 195, y: 190, w: 150, h: 84, n: opts.vendasNew },
+      { id: "mono", k: "compute", t: "Monólito", s: opts.mono, x: 445, y: 190, w: 170, h: 84 },
+      { id: "dbv", k: "data", t: "Banco vendas", x: 245, y: 320, w: 100, h: 50, n: opts.vendasNew },
+      { id: "dba", k: "data", t: "Banco estoque", x: 505, y: 320, w: 110, h: 50 },
+    ];
+    if (opts.compras) {
+      nodes.push({ id: "compras", k: "compute", t: "Compras", s: "microsserviço\n1 vCPU · 2 GiB", x: 715, y: 190, w: 150, h: 84, n: opts.comprasNew });
+      nodes.push({ id: "dbc", k: "data", t: "Banco compras", x: 755, y: 320, w: 110, h: 50, n: opts.comprasNew });
+    }
+    const edges = [
+      { f: "users", t: "ingress", l: "HTTPS" },
+      { f: "ingress", t: "gw" },
+      { f: "gw", t: "vendas", l: "/vendas/*" },
+      { f: "gw", t: "mono", l: "demais rotas" },
+      { f: "vendas", t: "dbv", x: 295 },
+      { f: "mono", t: "dba", x: 560 },
+    ];
+    if (opts.compras) {
+      edges.push({ f: "gw", t: "compras", l: "/compras/*" });
+      edges.push({ f: "compras", t: "dbc", x: 810 });
+    }
+    return { nodes, edges, groups: [{ id: "cae", x: 175, y: 20, w: 710, h: 280, label: "Azure Container Apps", kind: "compute" }] };
+  };
+
+  const f7 = services({ gw: "fachada do strangler\n/vendas/* → serviço novo", gwNew: true, vendasNew: true,
+    mono: "Estoque · Compras · Perfis\n0,5 vCPU · 1 GiB" });
+  f7.edges.push({ f: "vendas", t: "mono", y: 232, l: "reservar" });
+
+  const f8 = services({ gw: "fachada do strangler\n/vendas e /compras", compras: true, comprasNew: true,
+    mono: "Estoque · Perfis\n0,5 vCPU · 1 GiB" });
+  f8.edges.push(
+    { f: "vendas", t: "mono", y: 232, st: "bad", l: "reservar" },
+    { f: "compras", t: "mono", y: 212, st: "bad", l: "dar entrada" },
+    { f: "mono", t: "compras", y: 252, st: "bad", l: "repor" });
+
+  const f9 = services({ gw: "fachada do strangler\n/vendas e /compras", compras: true,
+    mono: "Estoque · Perfis\n0,5 vCPU · 1 GiB" });
+  f9.nodes.push({ id: "bus", k: "messaging", t: "Azure Service Bus", n: true,
+    s: "tópicos: venda-confirmada · estoque-baixo · compra-recebida\ncada serviço assina só o que interessa", x: 195, y: 405, w: 670, h: 66 });
+  f9.edges.push(
+    { f: "vendas", t: "bus", x: 225, st: "async", l: "publica", lt: 0.85 },
+    { f: "mono", t: "bus", x: 475, st: "async", both: true, l: "publica e assina", lt: 0.85 },
+    { f: "compras", t: "bus", x: 745, st: "async", both: true, l: "publica e assina", lt: 0.85 });
+
+  const DIAGRAMS = {
+    f1: { w: 1000, h: 445,
+      groups: [
+        { id: "vm", x: 225, y: 20, w: 760, h: 410, label: "Azure VM (uma máquina) · Docker Compose" },
+        { id: "mono", x: 450, y: 162, w: 285, h: 248, label: "Monólito modular · .NET 10", kind: "compute" }],
+      nodes: [
+        { id: "users", k: "client", t: "Funcionários e vendedores", s: "navegador", x: 15, y: 120, w: 185, h: 62 },
+        { id: "deploy", k: "devops", t: "Deploy manual", s: "SSH + docker compose up", x: 15, y: 300, w: 185, h: 62 },
+        { id: "nginx", k: "network", t: "Nginx", s: "HTTPS · proxy reverso", x: 250, y: 120, w: 160, h: 62 },
+        { id: "kc", k: "identity", t: "Keycloak", s: "login (OpenID Connect)\nusuários, senhas e papéis (RBAC)", x: 450, y: 42, w: 285, h: 76 },
+        { id: "perfis", k: "compute", t: "Perfis", s: "unidade e alçada de cada usuário", x: 470, y: 195, w: 245, h: 46 },
+        { id: "estoque", k: "compute", t: "Estoque", s: "produtos · saldo central", x: 470, y: 249, w: 245, h: 46 },
+        { id: "compras", k: "compute", t: "Compras", s: "pedidos a fornecedores", x: 470, y: 303, w: 245, h: 46 },
+        { id: "vendas", k: "compute", t: "Vendas", s: "vendas · descontos · cancelamentos", x: 470, y: 357, w: 245, h: 46 },
+        { id: "db", k: "data", t: "PostgreSQL", s: "container na mesma VM\nbancos app e keycloak\nsenha num arquivo .env", x: 775, y: 185, w: 190, h: 88 }],
+      edges: [
+        { f: "users", t: "nginx", l: "HTTPS" },
+        { f: "nginx", t: "kc" },
+        { f: "nginx", t: "mono" },
+        { f: "mono", t: "kc", st: "read", l: "valida o token" },
+        { f: "kc", t: "db", l: "banco keycloak" },
+        { f: "mono", t: "db", l: "banco app" },
+        { f: "deploy", t: "vm", st: "deploy" }] },
+
+    f2: { w: 1000, h: 320,
+      nodes: [
+        { id: "req", k: "client", t: "Requisição", s: "POST /vendas/8812/cancelar\nAna · Gerente · Norte", x: 15, y: 50, w: 185, h: 76 },
+        { id: "authn", k: "identity", t: "Autenticação", s: "token do Keycloak", x: 225, y: 57, w: 140, h: 62 },
+        { id: "rbac", k: "security", t: "RBAC", s: "tem o papel Gerente?", x: 385, y: 57, w: 140, h: 62 },
+        { id: "pbac", k: "security", t: "PBAC", s: "política CancelarVenda", x: 545, y: 57, w: 145, h: 62, n: true },
+        { id: "abac", k: "security", t: "ABAC", s: "os atributos permitem?", x: 710, y: 57, w: 140, h: 62, n: true },
+        { id: "allow", k: "compute", t: "Caso de uso", s: "cancela a venda", x: 870, y: 10, w: 118, h: 58 },
+        { id: "deny", k: "messaging", t: "403", s: "Norte ≠ Sul\nnegado e auditado", x: 870, y: 115, w: 118, h: 70 },
+        { id: "ua", k: "data", t: "Atributos da usuária", s: "unidade = Norte\nalçada de cancelamento = R$ 5 mil", x: 300, y: 215, w: 225, h: 76, n: true },
+        { id: "ra", k: "data", t: "Atributos da venda", s: "unidade = Sul\nvalor = R$ 3.200", x: 545, y: 215, w: 175, h: 76, n: true },
+        { id: "ca", k: "data", t: "Contexto da ação", s: "motivo · desconto", x: 740, y: 215, w: 160, h: 76, n: true }],
+      edges: [
+        { f: "req", t: "authn" },
+        { f: "authn", t: "rbac" },
+        { f: "rbac", t: "pbac" },
+        { f: "pbac", t: "abac" },
+        { f: "abac", t: "allow" },
+        { f: "abac", t: "deny", st: "bad" },
+        { f: "ua", t: "abac", st: "read" },
+        { f: "ra", t: "abac", st: "read" },
+        { f: "ca", t: "abac", st: "read" }] },
+
+    f3: { w: 1000, h: 440,
+      groups: [
+        { id: "vm", x: 225, y: 20, w: 530, h: 405, label: "Azure VM · Docker Compose" },
+        { id: "mono", x: 450, y: 162, w: 285, h: 243, label: "Monólito modular", kind: "compute" }],
+      nodes: [
+        { id: "users", k: "client", t: "Funcionários e vendedores", s: "navegador", x: 15, y: 120, w: 185, h: 62 },
+        { id: "phone", k: "client", t: "App autenticador", s: "código de 6 dígitos (TOTP)", x: 15, y: 265, w: 185, h: 62, n: true },
+        { id: "nginx", k: "network", t: "Nginx", s: "HTTPS · proxy reverso", x: 250, y: 120, w: 160, h: 62 },
+        { id: "kc", k: "identity", t: "Keycloak", s: "agora: 2FA obrigatório · bloqueio por\nforça bruta · eventos de login gravados", x: 450, y: 42, w: 285, h: 76 },
+        { id: "perfis", k: "compute", t: "Perfis", s: "unidade e alçada (atributos ABAC)", x: 470, y: 195, w: 245, h: 44 },
+        { id: "estoque", k: "compute", t: "Estoque", x: 470, y: 248, w: 245, h: 44 },
+        { id: "compras", k: "compute", t: "Compras", x: 470, y: 301, w: 245, h: 44 },
+        { id: "vendas", k: "compute", t: "Vendas", x: 470, y: 354, w: 245, h: 44 },
+        { id: "pg", k: "data", t: "PostgreSQL gerenciado", s: "Azure Database for PostgreSQL\nFlexible Server · backup automático\nrestauração ao minuto (PITR)", x: 780, y: 190, w: 210, h: 92, n: true }],
+      edges: [
+        { f: "users", t: "nginx", l: "HTTPS" },
+        { f: "phone", t: "users", st: "read", l: "2º fator" },
+        { f: "nginx", t: "kc" },
+        { f: "nginx", t: "mono" },
+        { f: "mono", t: "kc", st: "read", l: "valida o token" },
+        { f: "kc", t: "pg", l: "banco keycloak" },
+        { f: "mono", t: "pg", l: "banco app" }] },
+
+    f4: { w: 1000, h: 470,
+      groups: [{ id: "cae", x: 200, y: 150, w: 565, h: 300, label: "Azure Container Apps · homologação e produção", kind: "compute" }],
+      nodes: [
+        { id: "dev", k: "client", t: "Desenvolvedor", s: "abre um PR", x: 15, y: 20, w: 160, h: 64 },
+        { id: "repo", k: "devops", t: "Repositório Git", s: "branch protegida · revisão", x: 200, y: 20, w: 180, h: 64, n: true },
+        { id: "pipe", k: "devops", t: "Azure Pipelines", s: "build · testes de unidade\ne de integração · imagem", x: 405, y: 17, w: 190, h: 70, n: true },
+        { id: "acr", k: "devops", t: "Azure Container Registry", s: "imagem com a tag do commit", x: 620, y: 20, w: 200, h: 64, n: true },
+        { id: "users", k: "client", t: "Funcionários", s: "e vendedores", x: 15, y: 255, w: 170, h: 62 },
+        { id: "ingress", k: "network", t: "Ingress gerenciado", s: "HTTPS · certificado automático", x: 215, y: 255, w: 195, h: 62, n: true },
+        { id: "mono", k: "compute", t: "Monólito", s: "mesma imagem em hml e prd", x: 470, y: 185, w: 190, h: 64 },
+        { id: "kc", k: "identity", t: "Keycloak", s: "container · banco próprio", x: 470, y: 330, w: 190, h: 64 },
+        { id: "kv", k: "security", t: "Azure Key Vault", s: "connection strings\nsegredos do Keycloak", x: 800, y: 175, w: 185, h: 72, n: true },
+        { id: "pg", k: "data", t: "PostgreSQL gerenciado", s: "bancos app e keycloak", x: 800, y: 330, w: 185, h: 64 }],
+      edges: [
+        { f: "dev", t: "repo", l: "push / PR" },
+        { f: "repo", t: "pipe", l: "gatilho" },
+        { f: "pipe", t: "acr", l: "docker push" },
+        { f: "acr", t: "cae", st: "deploy", l: "nova revisão" },
+        { f: "users", t: "ingress", l: "HTTPS" },
+        { f: "ingress", t: "mono" },
+        { f: "ingress", t: "kc" },
+        { f: "mono", t: "kv", st: "read", l: "Managed Identity" },
+        { f: "kc", t: "kv", st: "read" },
+        { f: "mono", t: "pg" },
+        { f: "kc", t: "pg" }] },
+
+    f5: { w: 1000, h: 470,
+      groups: [{ id: "cae", x: 190, y: 20, w: 560, h: 430, label: "Container Apps · modo de múltiplas revisões", kind: "compute" }],
+      nodes: [
+        { id: "users", k: "client", t: "Clientes e vendedores", s: "vendas 24 horas", x: 15, y: 190, w: 160, h: 62 },
+        { id: "pipe", k: "devops", t: "Azure Pipelines", s: "cria a v42, testa e\nvira o tráfego", x: 15, y: 345, w: 160, h: 76 },
+        { id: "ingress", k: "network", t: "Ingress", s: "balanceador · divide o\ntráfego entre revisões", x: 210, y: 180, w: 165, h: 80 },
+        { id: "v41", k: "compute", t: "Revisão v41 (atual)", s: "2 réplicas · tráfego 100% → 0%", x: 455, y: 60, w: 275, h: 64 },
+        { id: "v42", k: "compute", t: "Revisão v42 (nova)", s: "2 réplicas · sondas de prontidão\ntráfego 0% → 100%", x: 455, y: 185, w: 275, h: 76, n: true },
+        { id: "job", k: "devops", t: "Job de migração", s: "Container Apps Job · expande o\nesquema antes, contrai depois", x: 455, y: 330, w: 275, h: 76, n: true },
+        { id: "pg", k: "data", t: "PostgreSQL primário", s: "zona de disponibilidade 1", x: 790, y: 140, w: 195, h: 64 },
+        { id: "standby", k: "data", t: "PostgreSQL standby", s: "zona 2 · failover automático", x: 790, y: 300, w: 195, h: 64, n: true }],
+      edges: [
+        { f: "users", t: "ingress", l: "HTTPS" },
+        { f: "ingress", t: "v41", l: "100% → 0%" },
+        { f: "ingress", t: "v42", l: "0% → 100%" },
+        { f: "pipe", t: "v42", st: "deploy", l: "nova revisão" },
+        { f: "pipe", t: "job", st: "deploy", l: "antes do deploy" },
+        { f: "v41", t: "pg" },
+        { f: "v42", t: "pg" },
+        { f: "job", t: "pg", l: "migração compatível" },
+        { f: "pg", t: "standby", st: "read", l: "replicação síncrona" }] },
+
+    f6: { w: 1000, h: 445,
+      groups: [{ id: "cae", x: 185, y: 20, w: 490, h: 265, label: "Container Apps", kind: "compute" }],
+      nodes: [
+        { id: "users", k: "client", t: "Vendedores", s: "e funcionários", x: 15, y: 120, w: 150, h: 62 },
+        { id: "ingress", k: "network", t: "Ingress", s: "balanceador", x: 205, y: 120, w: 150, h: 62 },
+        { id: "mono", k: "compute", t: "Monólito", s: "OpenTelemetry: logs, métricas\ne traces de cada requisição", x: 395, y: 45, w: 260, h: 80 },
+        { id: "kc", k: "identity", t: "Keycloak", s: "eventos de login e métricas", x: 395, y: 190, w: 260, h: 62 },
+        { id: "pg", k: "data", t: "PostgreSQL primário", s: "escritas das vendas", x: 715, y: 45, w: 270, h: 64 },
+        { id: "rr", k: "data", t: "Réplica de leitura", s: "relatórios e dashboards dos gerentes", x: 715, y: 190, w: 270, h: 70, n: true },
+        { id: "ai", k: "observability", t: "Application Insights", s: "traces distribuídos\nmapa de dependências", x: 185, y: 345, w: 200, h: 76, n: true },
+        { id: "la", k: "observability", t: "Log Analytics", s: "logs estruturados\nconsultas KQL", x: 410, y: 345, w: 190, h: 76, n: true },
+        { id: "mon", k: "observability", t: "Azure Monitor", s: "alertas e dashboards", x: 625, y: 345, w: 190, h: 76, n: true },
+        { id: "team", k: "client", t: "Plantão", s: "e-mail e Teams", x: 840, y: 345, w: 145, h: 76, n: true }],
+      edges: [
+        { f: "users", t: "ingress", l: "HTTPS" },
+        { f: "ingress", t: "mono" },
+        { f: "ingress", t: "kc" },
+        { f: "mono", t: "pg", l: "escritas" },
+        { f: "mono", t: "rr", st: "read", l: "relatórios" },
+        { f: "pg", t: "rr", st: "read", l: "replicação assíncrona" },
+        { f: "cae", t: "ai", x: 285, st: "telemetry", l: "OpenTelemetry" },
+        { f: "ai", t: "la" },
+        { f: "la", t: "mon", l: "regras" },
+        { f: "mon", t: "team", l: "avisa" }] },
+
+    f7: { w: 1000, h: 395, ...f7 },
+    f8: { w: 1000, h: 395, ...f8 },
+    f9: { w: 1000, h: 490, ...f9 },
+
+    f10: { w: 1000, h: 420,
+      groups: [{ id: "tx", x: 230, y: 60, w: 300, h: 270, label: "Banco vendas · uma única transação", kind: "data" }],
+      nodes: [
+        { id: "api", k: "compute", t: "Vendas", s: "caso de uso\nConfirmarVenda", x: 15, y: 158, w: 180, h: 70 },
+        { id: "vt", k: "data", t: "Tabela vendas", s: "status = confirmada", x: 255, y: 100, w: 250, h: 62 },
+        { id: "ob", k: "data", t: "Tabela outbox", s: "evento VendaConfirmada\naguardando envio", x: 255, y: 220, w: 250, h: 72, n: true },
+        { id: "relay", k: "compute", t: "Publicador do outbox", s: "serviço em segundo plano\nlê pendentes, publica e\nmarca como enviado", x: 565, y: 200, w: 200, h: 92, n: true },
+        { id: "bus", k: "messaging", t: "Azure Service Bus", s: "detecção de duplicadas\npelo MessageId", x: 800, y: 205, w: 185, h: 82 },
+        { id: "estoque", k: "compute", t: "Estoque", s: "consumidor idempotente\n(tabela inbox)", x: 800, y: 50, w: 185, h: 82, n: true },
+        { id: "dlq", k: "messaging", t: "Fila de mensagens mortas", s: "após N tentativas", x: 800, y: 335, w: 185, h: 64, n: true }],
+      edges: [
+        { f: "api", t: "vt", l: "INSERT" },
+        { f: "api", t: "ob", l: "INSERT" },
+        { f: "relay", t: "ob", st: "read", l: "lê pendentes" },
+        { f: "relay", t: "bus", l: "publica" },
+        { f: "bus", t: "estoque", st: "async", l: "entrega" },
+        { f: "bus", t: "dlq", st: "async", l: "falhou N vezes" }] },
+
+    f11: { w: 1000, h: 475,
+      groups: [
+        { id: "cae", x: 180, y: 20, w: 600, h: 440, label: "Container Apps", kind: "compute" },
+        { id: "cgroup", x: 420, y: 55, w: 340, h: 300, label: "Compras · de 2 a 10 réplicas", kind: "compute" }],
+      nodes: [
+        { id: "users", k: "client", t: "Vendedores", s: "e compradores", x: 15, y: 182, w: 150, h: 62 },
+        { id: "ingress", k: "network", t: "Ingress", s: "balanceador de carga\nentre as réplicas", x: 200, y: 175, w: 170, h: 76 },
+        { id: "r1", k: "compute", t: "Réplica 1", s: "1 vCPU · 2 GiB", x: 440, y: 95, w: 145, h: 56 },
+        { id: "r2", k: "compute", t: "Réplica 2", s: "1 vCPU · 2 GiB", x: 600, y: 95, w: 145, h: 56 },
+        { id: "r3", k: "compute", t: "Réplica 3", s: "criada no pico", x: 440, y: 165, w: 145, h: 56, n: true },
+        { id: "r4", k: "compute", t: "Réplica 4", s: "criada no pico", x: 600, y: 165, w: 145, h: 56, n: true },
+        { id: "rx", k: "compute", t: "Réplicas 5 a 10", s: "criadas no pico, removidas depois", x: 440, y: 235, w: 305, h: 60, n: true, dashed: true },
+        { id: "keda", k: "security", t: "Regras de escala (KEDA)", s: "mínimo 2 · máximo 10 · 50 requisições\nsimultâneas por réplica · CPU acima de 70%", x: 420, y: 375, w: 340, h: 70, n: true },
+        { id: "bus", k: "messaging", t: "Azure Service Bus", s: "a fila também\ndispara a escala", x: 805, y: 110, w: 180, h: 76 },
+        { id: "pgc", k: "data", t: "Banco compras", s: "pool de conexões para\naté 10 réplicas", x: 805, y: 270, w: 180, h: 76 }],
+      edges: [
+        { f: "users", t: "ingress", l: "HTTPS" },
+        { f: "ingress", t: "cgroup", l: "balanceia" },
+        { f: "keda", t: "cgroup", st: "read", l: "escala" },
+        { f: "bus", t: "cgroup", st: "async", l: "mensagens" },
+        { f: "cgroup", t: "pgc" }] },
+
+    f12: { w: 1000, h: 660,
+      groups: [{ id: "cae", x: 180, y: 115, w: 600, h: 400, label: "Azure Container Apps", kind: "compute" }],
+      nodes: [
+        { id: "repo", k: "devops", t: "Repositório Git", s: "PR com revisão", x: 200, y: 20, w: 165, h: 62 },
+        { id: "pipe", k: "devops", t: "Azure Pipelines", s: "build · testes · deploy", x: 395, y: 20, w: 175, h: 62 },
+        { id: "acr", k: "devops", t: "Container Registry", s: "imagens versionadas", x: 600, y: 20, w: 180, h: 62 },
+        { id: "users", k: "client", t: "Vendedores", s: "e funcionários", x: 15, y: 290, w: 145, h: 62 },
+        { id: "phone", k: "client", t: "App autenticador", s: "2FA", x: 15, y: 420, w: 145, h: 62 },
+        { id: "kc", k: "identity", t: "Keycloak", s: "OIDC · 2FA", x: 200, y: 150, w: 150, h: 62 },
+        { id: "ingress", k: "network", t: "Ingress", s: "HTTPS · balanceador", x: 200, y: 290, w: 150, h: 62 },
+        { id: "gw", k: "network", t: "Gateway", s: "YARP", x: 385, y: 290, w: 140, h: 62 },
+        { id: "vendas", k: "compute", t: "Vendas", s: "2 a 8 réplicas", x: 565, y: 150, w: 195, h: 62 },
+        { id: "mono", k: "compute", t: "Estoque · Perfis", s: "monólito remanescente", x: 565, y: 290, w: 195, h: 62 },
+        { id: "compras", k: "compute", t: "Compras", s: "2 a 10 réplicas (KEDA)", x: 565, y: 430, w: 195, h: 62 },
+        { id: "kv", k: "security", t: "Azure Key Vault", s: "segredos", x: 815, y: 140, w: 170, h: 62 },
+        { id: "bus", k: "messaging", t: "Azure Service Bus", s: "eventos + outbox", x: 815, y: 265, w: 170, h: 70 },
+        { id: "pg", k: "data", t: "PostgreSQL", s: "Flexible Server · HA\nréplica de leitura\nbanco por serviço", x: 815, y: 400, w: 170, h: 92 },
+        { id: "ai", k: "observability", t: "Application Insights", s: "traces · métricas", x: 450, y: 575, w: 180, h: 62 },
+        { id: "la", k: "observability", t: "Log Analytics", s: "logs", x: 655, y: 575, w: 150, h: 62 },
+        { id: "mon", k: "observability", t: "Azure Monitor", s: "alertas", x: 830, y: 575, w: 155, h: 62 }],
+      edges: [
+        { f: "repo", t: "pipe" },
+        { f: "pipe", t: "acr" },
+        { f: "acr", t: "cae", st: "deploy", l: "revisões" },
+        { f: "users", t: "ingress", l: "HTTPS" },
+        { f: "phone", t: "users", st: "read", l: "2FA" },
+        { f: "ingress", t: "kc", l: "login" },
+        { f: "ingress", t: "gw" },
+        { f: "gw", t: "vendas" },
+        { f: "gw", t: "mono" },
+        { f: "gw", t: "compras" },
+        { f: "vendas", t: "kv", st: "read", l: "Managed Identity" },
+        { f: "vendas", t: "bus", st: "async" },
+        { f: "mono", t: "bus", st: "async" },
+        { f: "compras", t: "bus", st: "async" },
+        { f: "vendas", t: "pg" },
+        { f: "mono", t: "pg" },
+        { f: "compras", t: "pg" },
+        { f: "cae", t: "ai", x: 540, st: "telemetry", l: "OpenTelemetry" },
+        { f: "ai", t: "la" },
+        { f: "la", t: "mon" }] },
+  };
+
+  const el = (name, attrs = {}, text) => {
+    const node = document.createElementNS(NS, name);
+    for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
+    if (text != null) node.textContent = text;
+    return node;
+  };
+
+  // Point where the segment from c (inside rect r) toward p leaves the rectangle.
+  const exit = (r, c, p) => {
+    const dx = p[0] - c[0], dy = p[1] - c[1];
+    let t = Infinity;
+    if (dx > 0) t = Math.min(t, (r.x + r.w - c[0]) / dx);
+    if (dx < 0) t = Math.min(t, (r.x - c[0]) / dx);
+    if (dy > 0) t = Math.min(t, (r.y + r.h - c[1]) / dy);
+    if (dy < 0) t = Math.min(t, (r.y - c[1]) / dy);
+    return t === Infinity ? c : [c[0] + dx * t, c[1] + dy * t];
+  };
+
+  const pointAlong = (points, fraction) => {
+    const lengths = points.slice(1).map((p, i) => Math.hypot(p[0] - points[i][0], p[1] - points[i][1]));
+    let remaining = lengths.reduce((a, b) => a + b, 0) * fraction;
+    for (let i = 0; i < lengths.length; i++) {
+      if (remaining <= lengths[i] || i === lengths.length - 1) {
+        const t = lengths[i] ? remaining / lengths[i] : 0;
+        return [points[i][0] + (points[i + 1][0] - points[i][0]) * t, points[i][1] + (points[i + 1][1] - points[i][1]) * t];
+      }
+      remaining -= lengths[i];
+    }
+    return points[0];
+  };
+
+  const textWidth = (text, size) => text.length * size * 0.56;
+
+  function render(id, host) {
+    const d = DIAGRAMS[id];
+    const svg = el("svg", { viewBox: `0 0 ${d.w} ${d.h}`, role: "img", "aria-label": host.getAttribute("aria-label") || "" });
+    const defs = el("defs");
+    for (const [name, style] of Object.entries(STYLE)) {
+      const end = el("marker", { id: `${id}-${name}-end`, viewBox: "0 0 10 10", refX: "9", refY: "5", markerWidth: "8", markerHeight: "8", orient: "auto" });
+      end.append(el("path", { d: "M0,0 L10,5 L0,10 z", fill: style.color }));
+      const start = el("marker", { id: `${id}-${name}-start`, viewBox: "0 0 10 10", refX: "1", refY: "5", markerWidth: "8", markerHeight: "8", orient: "auto" });
+      start.append(el("path", { d: "M10,0 L0,5 L10,10 z", fill: style.color }));
+      defs.append(end, start);
+    }
+    svg.append(defs);
+
+    const rects = {};
+    for (const g of d.groups || []) rects[g.id] = g;
+    for (const n of d.nodes) rects[n.id] = n;
+
+    for (const g of d.groups || []) {
+      const color = g.kind ? KIND[g.kind].stroke : "#8a94a6";
+      svg.append(el("rect", { x: g.x, y: g.y, width: g.w, height: g.h, rx: 12, fill: g.kind ? KIND[g.kind].fill : "#fafbfc",
+        "fill-opacity": g.kind ? 0.35 : 1, stroke: color, "stroke-width": 1.4, "stroke-dasharray": "6 4" }));
+      svg.append(el("text", { x: g.x + 12, y: g.y + 18, "font-size": 12, "font-weight": 600, fill: color }, g.label));
+    }
+
+    const labels = [];
+    for (const e of d.edges) {
+      const a = rects[e.f], b = rects[e.t];
+      const ca = [a.x + a.w / 2, a.y + a.h / 2], cb = [b.x + b.w / 2, b.y + b.h / 2];
+      if (e.x != null) { ca[0] = e.x; cb[0] = e.x; }
+      if (e.y != null) { ca[1] = e.y; cb[1] = e.y; }
+      const points = [ca, ...(e.via || []), cb];
+      const start = exit(a, ca, points[1]);
+      const end = exit(b, cb, points[points.length - 2]);
+      const path = [start, ...(e.via || []), end];
+      const style = STYLE[e.st || "sync"];
+      const name = e.st || "sync";
+      svg.append(el("path", {
+        d: "M" + path.map(p => p.map(v => v.toFixed(1)).join(",")).join(" L"),
+        fill: "none", stroke: style.color, "stroke-width": e.st === "bad" ? 2 : 1.6, "stroke-dasharray": style.dash,
+        "marker-end": `url(#${id}-${name}-end)`, ...(e.both ? { "marker-start": `url(#${id}-${name}-start)` } : {}) }));
+      // A label wider than its arrow would cover the boxes it connects, so it is left out; captions carry that detail.
+      const length = path.slice(1).reduce((sum, p, i) => sum + Math.hypot(p[0] - path[i][0], p[1] - path[i][1]), 0);
+      if (e.l && length >= textWidth(e.l, 11.5) + 22) {
+        labels.push({ text: e.l, at: pointAlong(path, e.lt ?? 0.5), color: style.color });
+      }
+    }
+
+    for (const n of d.nodes) {
+      const kind = KIND[n.k];
+      const g = el("g");
+      g.append(el("rect", { x: n.x, y: n.y, width: n.w, height: n.h, rx: 9, fill: kind.fill, stroke: kind.stroke,
+        "stroke-width": n.n ? 2.4 : 1.4, ...(n.dashed ? { "stroke-dasharray": "6 4" } : {}) }));
+      const lines = n.s ? n.s.split("\n") : [];
+      const total = 17 + lines.length * 14.5;
+      let y = n.y + n.h / 2 - total / 2 + 13;
+      g.append(el("text", { x: n.x + n.w / 2, y, "text-anchor": "middle", "font-size": 13.5, "font-weight": 600, fill: "#1d2433" }, n.t));
+      for (const line of lines) {
+        y += 14.5;
+        g.append(el("text", { x: n.x + n.w / 2, y, "text-anchor": "middle", "font-size": 11.5, fill: "#4a5365" }, line));
+      }
+      if (n.n) {
+        g.append(el("rect", { x: n.x + n.w - 40, y: n.y - 9, width: 38, height: 17, rx: 8.5, fill: "#1f8a5b" }));
+        g.append(el("text", { x: n.x + n.w - 21, y: n.y + 3.5, "text-anchor": "middle", "font-size": 10, "font-weight": 700, fill: "#fff" }, "NOVO"));
+      }
+      svg.append(g);
+    }
+
+    for (const label of labels) {
+      const w = textWidth(label.text, 11.5) + 12;
+      svg.append(el("rect", { x: label.at[0] - w / 2, y: label.at[1] - 9, width: w, height: 18, rx: 4, fill: "#fff", "fill-opacity": 0.94 }));
+      svg.append(el("text", { x: label.at[0], y: label.at[1] + 4, "text-anchor": "middle", "font-size": 11.5, "font-weight": 600, fill: label.color }, label.text));
+    }
+
+    host.append(svg);
+  }
+
+  document.querySelectorAll("[data-diagram]").forEach(host => render(host.dataset.diagram, host));
+
+  // Legend built from the same definitions used by the diagrams.
+  const legend = document.getElementById("legend");
+  for (const kind of Object.values(KIND)) {
+    const item = document.createElement("span");
+    item.innerHTML = `<i style="background:${kind.fill};border-color:${kind.stroke}"></i>${kind.label}`;
+    legend.append(item);
+  }
+  for (const [name, style] of Object.entries(STYLE)) {
+    const item = document.createElement("span");
+    item.innerHTML = `<svg viewBox="0 0 34 10" aria-hidden="true"><line x1="1" y1="5" x2="33" y2="5" stroke="${style.color}" stroke-width="${name === "bad" ? 2 : 1.6}" stroke-dasharray="${style.dash}"/></svg>${style.label}`;
+    legend.append(item);
+  }
+  const fresh = document.createElement("span");
+  fresh.innerHTML = `<i class="new">NOVO</i>componente que entra naquela fase`;
+  legend.append(fresh);
+
+  // Highlights the current stage in the timeline while scrolling.
+  const links = new Map([...document.querySelectorAll(".timeline a")].map(a => [a.getAttribute("href").slice(1), a]));
+  const observer = new IntersectionObserver(entries => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      links.forEach(a => a.classList.remove("active"));
+      const active = links.get(entry.target.id);
+      if (active) {
+        active.classList.add("active");
+        // Scrolls only the timeline bar sideways, never the page.
+        const bar = active.closest("ol");
+        bar.scrollTo({ left: active.offsetLeft - bar.clientWidth / 2 + active.clientWidth / 2, behavior: "smooth" });
+      }
+    }
+  }, { rootMargin: "-30% 0px -60% 0px" });
+  document.querySelectorAll(".stage").forEach(section => observer.observe(section));
+})();
+</script>
+</body>
+</html>
